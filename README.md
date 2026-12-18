@@ -1,21 +1,79 @@
-# Next.js template
+# KrishiHaat — Client (Next.js)
 
-This is a Next.js template with shadcn/ui.
+Farm-to-home harvest pre-order platform. Verified farmer groups post an upcoming
+harvest as a batch; city buyers pre-order in kilos and pay securely with
+SSLCommerz. Admin manages crops, verifies operators and monitors analytics.
 
-## Adding components
+## Live URL
 
-To add components to your app, run the following command:
+- Client: `https://krishihaat.vercel.app`
+- Local dev: `http://localhost:3000`
+
+## Purpose
+
+Remove middlemen from fresh produce supply: the farmer knows demand and gets paid
+before harvest, the buyer gets fresh, traceable produce after harvest.
+
+## Public pages
+
+| Page | Route |
+| :--- | :---- |
+| Home (hero, open harvests, how it works, crops in season, testimonials, CTA) | `/` |
+| Harvest batches with search & filters | `/batches` |
+| Batch details with pre-order calculator | `/batches/[id]` |
+| AI harvest assistant | `/ai` |
+| About & how it works | `/about` |
+| Login / Register (buyer or operator) | `/login`, `/register` |
+| Payment success / fail / cancel | `/payment/success`, `/payment/fail`, `/payment/cancel` |
+| Not found | any unknown route |
+
+## Role-based dashboards
+
+- Buyer: `/dashboard/user`, `/dashboard/user/orders`, `/dashboard/user/payments`
+- Operator: `/dashboard/operator`, `/dashboard/operator/add-batch`, `/dashboard/operator/my-batches`, `/dashboard/operator/my-batches/[id]`
+- Admin: `/dashboard/admin`, `/dashboard/admin/crops`, `/dashboard/admin/users`, `/dashboard/admin/batches`, `/dashboard/admin/transactions`
+- Profile (all logged-in roles): `/dashboard/profile`
+
+Every dashboard route is protected. Logged-out visitors are sent to `/login`, and
+a user opening another role's route is redirected to their own dashboard.
+
+## Key features
+
+- Sticky responsive navbar with active-route highlighting, role-aware account menu and a working mobile hamburger menu.
+- Working dark/light theme toggle powered by `next-themes`, persisted in `localStorage` (`krishihaat-theme`). Dark is the default.
+- shadcn/ui (base-nova style) primitives: Button, Badge, Input, Separator, Select, ThemeToggle.
+- Motion-powered entrance and scroll-reveal animations on hero, batch cards and testimonials.
+- Semantic design tokens for light and dark themes (warm paper + forest green + mango amber).
+- Reusable batch card, section headings, footer with X (new logo), social and contact info.
+
+## Environment
+
+Create `web/.env.local`:
 
 ```bash
-npx shadcn@latest add button
+NEXT_PUBLIC_API_URL=http://localhost:5000
 ```
 
-This will place the ui components in the `components` directory.
+All frontend configuration keys are read from environment variables.
 
-## Using components
+## Admin credentials
 
-To use the components in your app, import them as follows:
+Admin accounts are created on the server and are not hardcoded in the client.
+Use the credentials configured in your deployed server seed/documentation.
 
-```tsx
-import { Button } from "@/components/ui/button";
+## npm packages used
+
+`next`, `react`, `react-dom`, `next-themes`, `motion`, `lucide-react`,
+`@base-ui/react`, `class-variance-authority`, `cn`, `shadcn`,
+`tw-animate-css`, `tailwindcss`, `@tailwindcss/postcss`, `typescript`,
+`eslint`, `eslint-config-next`, `prettier`, `prettier-plugin-tailwindcss`.
+
+## Commands
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run typecheck
+npm run lint
 ```
