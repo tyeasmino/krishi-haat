@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  Circle,
   Eye,
   EyeOff,
   Loader2,
@@ -18,12 +19,20 @@ import {
   Sprout,
   UserRound,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { getDashboardPath, useAuth } from "@/components/providers/auth-provider"
 import { Logo } from "@/components/layout/logo"
 import { FarmerMotion } from "@/components/shared/farmer-motion"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { DISTRICTS } from "@/lib/krishi"
 import { cn } from "@/lib/utils"
 
@@ -109,8 +118,7 @@ function FieldError({ message }: { message?: string }) {
   )
 }
 
-const inputClass =
-  "h-11 w-full rounded-lg border border-border-strong bg-background px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/20 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-3 aria-[invalid=true]:ring-danger/20"
+
 
 export function LoginForm() {
   const router = useRouter()
@@ -150,13 +158,13 @@ export function LoginForm() {
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setError(
-          typeof data?.message === "string"
-            ? data.message
-            : "Invalid email or password."
-        )
+        const message =
+          typeof data?.message === "string" ? data.message : "Invalid email or password."
+        setError(message)
+        toast.error(message)
         return
       }
+      toast.success("Logged in successfully.")
       await refresh()
       router.refresh()
     } catch {
@@ -250,11 +258,33 @@ export function LoginForm() {
 
         <button
           type="button"
-          onClick={() => {
-            window.open(
-              `${API_BASE_URL}/api/auth/sign-in/social?provider=google&callbackURL=${encodeURIComponent(window.location.origin)}`,
-              "_self"
-            )
+          onClick={async () => {
+            try {
+              const safeNext =
+                nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard/user"
+              const res = await fetch(`${API_BASE_URL}/api/auth/sign-in/social`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  provider: "google",
+                  callbackURL: `${window.location.origin}${safeNext}`,
+                  errorCallbackURL: `${window.location.origin}/login`,
+                }),
+              })
+              const data = await res.json().catch(() => null)
+              if (!res.ok || typeof data?.url !== "string") {
+                toast.error(
+                  typeof data?.message === "string"
+                    ? data.message
+                    : "Google sign-in is not available right now."
+                )
+                return
+              }
+              window.location.assign(data.url)
+            } catch {
+              toast.error("Unable to start Google sign-in. Please try again.")
+            }
           }}
           className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-border-strong bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted"
         >
@@ -331,23 +361,40 @@ export function RegisterForm() {
           district: form.district,
           role: form.accountType,
           farmName: form.accountType === "operator" ? form.farmName.trim() : undefined,
+          callbackURL: "/",
         }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setGeneralError(
-          typeof data?.message === "string" ? data.message : "Registration failed. Please try again."
-        )
+        const message =
+          typeof data?.message === "string"
+            ? data.message
+            : "Registration failed. Please try again."
+        setGeneralError(message)
+        toast.error(message)
         return
       }
+      toast.success(
+        form.accountType === "operator"
+          ? "Account created. Your operator profile is pending admin verification."
+          : "Account created successfully."
+      )
       await refresh()
       router.refresh()
     } catch {
-      setGeneralError("Unable to reach the server. Please try again.")
+      const message = "Unable to reach the server. Please try again."
+      setGeneralError(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
   }
+
+  const passwordRules = [
+    { ok: form.password.length >= 6, label: "6+ characters" },
+    { ok: /[A-Z]/.test(form.password), label: "Uppercase" },
+    { ok: /[a-z]/.test(form.password), label: "Lowercase" },
+  ]
 
   return (
     <AuthShell
@@ -372,40 +419,85 @@ export function RegisterForm() {
           <FieldError message={errors.name} />
         </div>
 
-        <div>
-          <label htmlFor="reg-email" className="mb-2 block text-sm font-medium text-foreground">Email address</label>
-          <div className="relative">
-            <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="reg-email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="you@example.com" className="h-11 pl-10" />
-          </div>
-          <FieldError message={errors.email} />
-        </div>
-
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="reg-password" className="mb-2 block text-sm font-medium text-foreground">Password</label>
-            <Input id="reg-password" type="password" value={form.password} onChange={(e) => update("password", e.target.value)} placeholder="6+ characters" className="h-11" />
-            <FieldError message={errors.password} />
-            <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
-              At least 6 characters with uppercase and lowercase.
-            </p>
+            <label htmlFor="reg-email" className="mb-2 block text-sm font-medium text-foreground">Email address</label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input id="reg-email" type="email" autoComplete="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="you@example.com" className="h-11 pl-10" aria-invalid={Boolean(errors.email)} />
+            </div>
+            <FieldError message={errors.email} />
           </div>
           <div>
             <label htmlFor="phone" className="mb-2 block text-sm font-medium text-foreground">Phone</label>
             <div className="relative">
               <Phone className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input id="phone" type="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="01XXXXXXXXX" className="h-11 pl-10" />
+              <Input id="phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="01XXXXXXXXX" className="h-11 pl-10" aria-invalid={Boolean(errors.phone)} />
             </div>
             <FieldError message={errors.phone} />
           </div>
         </div>
 
         <div>
+          <label htmlFor="reg-password" className="mb-2 block text-sm font-medium text-foreground">Password</label>
+          <div className="relative">
+            <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="reg-password"
+              type="password"
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(e) => update("password", e.target.value)}
+              placeholder="Create a strong password"
+              className="h-11 pl-10"
+              aria-invalid={Boolean(errors.password)}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Password requirements">
+            {passwordRules.map((rule) => (
+              <div
+                key={rule.label}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition-all duration-200",
+                  rule.ok
+                    ? "border-success/30 bg-success/10 text-success"
+                    : "border-border/70 bg-muted/40 text-muted-foreground"
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-4 shrink-0 place-items-center rounded-full transition-colors duration-200",
+                    rule.ok ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"
+                  )}
+                  aria-hidden="true"
+                >
+                  {rule.ok ? <Check className="size-2.5" /> : <Circle className="size-2.5" />}
+                </span>
+                <span className="whitespace-nowrap">{rule.label}</span>
+              </div>
+            ))}
+          </div>
+          <FieldError message={errors.password} />
+        </div>
+
+        <div>
           <label htmlFor="district" className="mb-2 block text-sm font-medium text-foreground">District</label>
-          <select id="district" value={form.district} onChange={(e) => update("district", e.target.value)} className={inputClass}>
-            <option value="">Select your district</option>
-            {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          <Select value={form.district} onValueChange={(value) => update("district", value ?? "")}>
+            <SelectTrigger
+              id="district"
+              aria-invalid={Boolean(errors.district)}
+              className="h-11 w-full rounded-lg border-border-strong bg-background px-3.5 text-sm text-foreground data-[size=default]:h-11"
+            >
+              <SelectValue placeholder="Select your district" />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} className="max-h-72">
+              {DISTRICTS.map((d) => (
+                <SelectItem key={d} value={d}>
+                  {d}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <FieldError message={errors.district} />
         </div>
 

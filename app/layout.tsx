@@ -4,6 +4,7 @@ import { Fraunces, Manrope } from "next/font/google"
 import "./globals.css"
 import { AuthProvider } from "@/components/providers/auth-provider"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
 
 const manrope = Manrope({
@@ -50,6 +51,7 @@ export default function RootLayout({
       <body className="min-h-dvh bg-background font-sans text-foreground">
         <ThemeProvider>
           <AuthProvider>{children}</AuthProvider>
+          <Toaster richColors position="top-right" />
         </ThemeProvider>
       </body>
     </html>
