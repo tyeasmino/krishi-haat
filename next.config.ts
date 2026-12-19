@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
         source: "/api/auth/:path*",
         destination: `${apiBase}/api/auth/:path*`,
       },
+      {
+        source: "/api/v1/:path*",
+        destination: `${apiBase}/api/v1/:path*`,
+      },
     ]
   },
   images: {

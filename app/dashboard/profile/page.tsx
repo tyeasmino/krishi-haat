@@ -1,10 +1,54 @@
 "use client"
 
+import * as React from "react"
+import { Loader2, Save } from "lucide-react"
+import { toast } from "sonner"
+
 import { useAuth } from "@/components/providers/auth-provider"
 import { RoleBadge, UserAvatar } from "@/components/layout/user-menu"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { apiFetch, getApiErrorMessage } from "@/lib/api"
+
+type MeResponse = { success: boolean; data: Record<string, unknown> }
 
 export default function ProfilePage() {
-  const { user } = useAuth()
+  const { user, refresh } = useAuth()
+  const [saving, setSaving] = React.useState(false)
+  const [form, setForm] = React.useState({
+    name: "",
+    phone: "",
+    district: "",
+    address: "",
+    farmName: "",
+    image: "",
+  })
+
+  React.useEffect(() => {
+    if (!user) return
+    setForm({
+      name: user.name || "",
+      phone: user.phone || "",
+      district: user.district || "",
+      address: user.address || "",
+      farmName: user.farmName || "",
+      image: user.image || "",
+    })
+  }, [user])
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await apiFetch<MeResponse>("/api/v1/users/me", { method: "PATCH", json: form })
+      await refresh()
+      toast.success("Profile updated.")
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Failed to update profile."))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -25,21 +69,41 @@ export default function ProfilePage() {
           </div>
           {user && <RoleBadge role={user.role} />}
         </div>
-        <dl className="mt-8 grid gap-5 border-t border-border/70 pt-6 sm:grid-cols-2">
-          {[
-            ["Phone", user?.phone || "—"],
-            ["District", user?.district || "—"],
-            ["Address", user?.address || "—"],
-            ["Farm / group", user?.farmName || "—"],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                {label}
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">{value}</dd>
+
+        <form onSubmit={onSubmit} className="mt-8 grid gap-5 border-t border-border/70 pt-6 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-medium">Full name</label>
+            <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium">Phone</label>
+            <Input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium">District</label>
+            <Input value={form.district} onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-medium">Address</label>
+            <Input value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} />
+          </div>
+          {user?.role === "operator" && (
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-medium">Farm / group name</label>
+              <Input value={form.farmName} onChange={(e) => setForm((p) => ({ ...p, farmName: e.target.value }))} />
             </div>
-          ))}
-        </dl>
+          )}
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-medium">Profile image URL</label>
+            <Input value={form.image} onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))} placeholder="https://..." />
+          </div>
+          <div className="sm:col-span-2">
+            <Button type="submit" disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              Save changes
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   )
