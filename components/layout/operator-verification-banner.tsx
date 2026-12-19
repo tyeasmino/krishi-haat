@@ -1,12 +1,16 @@
 "use client"
 
+import { usePathname } from "next/navigation"
 import { ShieldAlert } from "lucide-react"
 
 import { useAuth } from "@/components/providers/auth-provider"
 
 export function OperatorVerificationBanner() {
   const { user } = useAuth()
+  const pathname = usePathname()
 
+  // The main operator overview shows a larger pending-approval card.
+  if (pathname === "/dashboard/operator") return null
   if (user?.role !== "operator" || user.isVerified) return null
 
   return (

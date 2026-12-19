@@ -1,11 +1,9 @@
-"use client"
-
-import { DashboardShell } from "@/components/layout/dashboard-shell"
+import { RoleGuard } from "@/components/layout/role-guard"
 
 export default function AdminDashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return <DashboardShell requiredRole="admin">{children}</DashboardShell>
+  return <RoleGuard requiredRole="admin">{children}</RoleGuard>
 }

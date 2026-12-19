@@ -1,5 +1,10 @@
 import type { NextConfig } from "next"
 
+const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(
+  /\/$/,
+  ""
+)
+
 const nextConfig: NextConfig = {
   // Next.js blocks cross-origin dev assets by default. Without this the site
   // loads from a phone / LAN IP / 127.0.0.1 but React never hydrates, so the
@@ -10,6 +15,14 @@ const nextConfig: NextConfig = {
     "localhost",
     ...process.env.NEXT_PUBLIC_DEV_ORIGINS?.split(",").map((h) => h.trim()).filter(Boolean) ?? [],
   ],
+  async rewrites() {
+    return [
+      {
+        source: "/api/auth/:path*",
+        destination: `${apiBase}/api/auth/:path*`,
+      },
+    ]
+  },
   images: {
     remotePatterns: [
       {

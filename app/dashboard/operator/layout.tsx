@@ -1,7 +1,5 @@
-"use client"
-
-import { DashboardShell } from "@/components/layout/dashboard-shell"
 import { OperatorVerificationBanner } from "@/components/layout/operator-verification-banner"
+import { RoleGuard } from "@/components/layout/role-guard"
 
 export default function OperatorDashboardLayout({
   children,
@@ -9,9 +7,9 @@ export default function OperatorDashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <DashboardShell requiredRole="operator">
+    <RoleGuard requiredRole="operator">
       <OperatorVerificationBanner />
       {children}
-    </DashboardShell>
+    </RoleGuard>
   )
 }

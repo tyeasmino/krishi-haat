@@ -36,9 +36,11 @@ import {
 import { DISTRICTS } from "@/lib/krishi"
 import { cn } from "@/lib/utils"
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/$/, "")
+/**
+ * Default to same-origin auth calls so Next.js rewrites can proxy to the API.
+ * This makes session cookies work reliably in local/LAN dev.
+ */
+const AUTH_BASE_URL = (process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "").replace(/\/$/, "")
 
 function AuthShell({
   title,
@@ -150,7 +152,7 @@ export function LoginForm() {
 
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/sign-in/email`, {
+      const res = await fetch(`${AUTH_BASE_URL}/api/auth/sign-in/email`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -164,8 +166,21 @@ export function LoginForm() {
         toast.error(message)
         return
       }
+
+      const role =
+        data && typeof data === "object" && data.user && typeof data.user === "object"
+          ? (data.user as { role?: string }).role
+          : undefined
+      const safeNext = nextPath && nextPath.startsWith("/") ? nextPath : null
+      const destination =
+        safeNext ??
+        getDashboardPath(role === "admin" || role === "operator" || role === "user" ? role : "user")
+
+      setEmail("")
+      setPassword("")
       toast.success("Logged in successfully.")
       await refresh()
+      router.replace(destination)
       router.refresh()
     } catch {
       setError("Unable to reach the server. Please try again.")
@@ -262,7 +277,7 @@ export function LoginForm() {
             try {
               const safeNext =
                 nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard/user"
-              const res = await fetch(`${API_BASE_URL}/api/auth/sign-in/social`, {
+              const res = await fetch(`${AUTH_BASE_URL}/api/auth/sign-in/social`, {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
@@ -349,7 +364,7 @@ export function RegisterForm() {
 
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/sign-up/email`, {
+      const res = await fetch(`${AUTH_BASE_URL}/api/auth/sign-up/email`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -374,12 +389,35 @@ export function RegisterForm() {
         toast.error(message)
         return
       }
+
+      const responseUser =
+        data && typeof data === "object" && data.user && typeof data.user === "object"
+          ? (data.user as { role?: string })
+          : null
+      const createdRole =
+        responseUser?.role === "admin" || responseUser?.role === "operator" || responseUser?.role === "user"
+          ? responseUser.role
+          : form.accountType
+
+      setForm({
+        name: "",
+        email: "",
+        password: "",
+        phone: "",
+        district: "",
+        accountType: "user",
+        farmName: "",
+      })
+      setErrors({})
+
       toast.success(
-        form.accountType === "operator"
+        createdRole === "operator"
           ? "Account created. Your operator profile is pending admin verification."
           : "Account created successfully."
       )
+
       await refresh()
+      router.replace(getDashboardPath(createdRole))
       router.refresh()
     } catch {
       const message = "Unable to reach the server. Please try again."

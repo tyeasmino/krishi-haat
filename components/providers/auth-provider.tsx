@@ -25,13 +25,12 @@ interface AuthContextValue {
 }
 
 /**
- * BetterAuth is mounted on the Express server (e.g. /api/auth).
- * Until the auth module is added on the server, the session request fails
- * quietly and the UI simply renders the logged-out state.
+ * Auth requests go through a same-origin Next.js rewrite (/api/auth/* -> API).
+ * This avoids cross-origin cookie issues in dev/LAN environments.
+ * Set NEXT_PUBLIC_AUTH_BASE_URL to an absolute URL only when you intentionally
+ * want cross-origin auth requests.
  */
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/$/, "")
+const AUTH_BASE_URL = (process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "").replace(/\/$/, "")
 
 const ROLES: UserRole[] = ["user", "operator", "admin"]
 
@@ -61,7 +60,7 @@ async function fetchSession(): Promise<SessionUser | null> {
   const timeout = window.setTimeout(() => controller.abort(), 4000)
 
   try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/get-session`, {
+    const res = await fetch(`${AUTH_BASE_URL}/api/auth/get-session`, {
       credentials: "include",
       cache: "no-store",
       signal: controller.signal,
@@ -109,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = React.useCallback(async () => {
     try {
-      await fetch(`${API_BASE_URL}/api/auth/sign-out`, {
+      await fetch(`${AUTH_BASE_URL}/api/auth/sign-out`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
