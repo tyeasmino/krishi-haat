@@ -1,21 +1,51 @@
 "use client"
 
 import * as React from "react"
-import { Search, SlidersHorizontal, X } from "lucide-react"
+import { Loader2, Search, SlidersHorizontal, X } from "lucide-react"
 
 import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { BATCHES, CROP_CATEGORIES, type CropCategory } from "@/lib/krishi"
+import { apiFetch, getApiErrorMessage } from "@/lib/api"
+import { toHarvestBatches } from "@/lib/batches"
+import { CROP_CATEGORIES, type CropCategory, type HarvestBatch } from "@/lib/krishi"
+import type { Batch } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
+type BatchesResponse = { success: boolean; data: Batch[] }
+
 export default function BatchesPage() {
+  const [batches, setBatches] = React.useState<HarvestBatch[]>([])
+  const [loading, setLoading] = React.useState(true)
   const [query, setQuery] = React.useState("")
   const [category, setCategory] = React.useState<CropCategory | "All">("All")
   const [district, setDistrict] = React.useState("All")
 
-  const openBatches = BATCHES.filter((b) => b.status === "open")
+  React.useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    apiFetch<BatchesResponse>("/api/v1/batches")
+      .then((res) => {
+        if (!cancelled) setBatches(toHarvestBatches(res.data ?? []))
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setBatches([])
+          console.error(getApiErrorMessage(error, "Failed to load batches."))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const openBatches = batches.filter((b) => b.status === "open" && b.availableKg > 0)
   const districts = Array.from(new Set(openBatches.map((b) => b.district))).sort()
 
   const filtered = openBatches.filter((batch) => {
@@ -112,10 +142,7 @@ export default function BatchesPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "text-muted-foreground"
-              )}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground")}
             >
               <X aria-hidden="true" />
               Clear filters
@@ -123,7 +150,12 @@ export default function BatchesPage() {
           </div>
         </div>
 
-        {filtered.length > 0 ? (
+        {loading ? (
+          <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 py-20">
+            <Loader2 className="size-8 animate-spin text-primary" />
+            <p className="mt-4 text-sm text-muted-foreground">Loading harvest batches…</p>
+          </div>
+        ) : filtered.length > 0 ? (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((batch) => (
               <BatchCard key={batch.id} batch={batch} />
@@ -133,19 +165,22 @@ export default function BatchesPage() {
           <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 py-20 text-center">
             <span className="text-4xl" aria-hidden="true">🧺</span>
             <h2 className="mt-4 font-heading text-2xl font-semibold text-foreground">
-              No batches match your filters
+              {batches.length === 0 ? "No open batches yet" : "No batches match your filters"}
             </h2>
             <p className="mt-2 max-w-md text-sm leading-7 text-muted-foreground">
-              Try another crop category, district, or search term. New batches are
-              added as farmer groups open pre-orders.
+              {batches.length === 0
+                ? "Verified operators will publish harvest batches here soon. Check back after crops and operators are set up."
+                : "Try another crop category, district, or search term. New batches are added as farmer groups open pre-orders."}
             </p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className={buttonVariants({ className: "mt-6 rounded-lg" })}
-            >
-              Clear filters
-            </button>
+            {batches.length > 0 && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className={buttonVariants({ className: "mt-6 rounded-lg" })}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         )}
       </div>

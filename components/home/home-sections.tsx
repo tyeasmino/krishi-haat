@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { motion } from "motion/react"
@@ -10,6 +11,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   Leaf,
+  Loader2,
   PackageCheck,
   ShieldCheck,
   Sparkles,
@@ -20,7 +22,10 @@ import {
 import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
 import { buttonVariants } from "@/components/ui/button"
-import { BATCHES, CROP_CATEGORIES } from "@/lib/krishi"
+import { apiFetch } from "@/lib/api"
+import { toHarvestBatches } from "@/lib/batches"
+import { CROP_CATEGORIES, type HarvestBatch } from "@/lib/krishi"
+import type { Batch } from "@/lib/types"
 
 const HOW_STEPS = [
   {
@@ -73,7 +78,32 @@ const TESTIMONIALS = [
 ]
 
 export function OpenHarvests() {
-  const batches = BATCHES.filter((b) => b.status === "open" && b.availableKg > 0).slice(0, 6)
+  const [batches, setBatches] = React.useState<HarvestBatch[]>([])
+  const [loading, setLoading] = React.useState(true)
+
+  React.useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    apiFetch<{ data?: Batch[] }>("/api/v1/batches")
+      .then((res) => {
+        if (!cancelled) setBatches(toHarvestBatches(res.data ?? []))
+      })
+      .catch(() => {
+        if (!cancelled) setBatches([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const openBatches = batches
+    .filter((b) => b.status === "open" && b.availableKg > 0)
+    .slice(0, 6)
 
   return (
     <section className="bg-muted/40 py-20 sm:py-24">
@@ -93,20 +123,37 @@ export function OpenHarvests() {
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {batches.map((batch, index) => (
-            <motion.div
-              key={batch.id}
-              initial={{ opacity: 1, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.4, delay: index * 0.06 }}
-              className="h-full"
-            >
-              <BatchCard batch={batch} />
-            </motion.div>
-          ))}
-        </div>
+        {loading ? (
+          <div className="mt-10 flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card">
+            <Loader2 className="size-8 animate-spin text-primary" />
+          </div>
+        ) : openBatches.length > 0 ? (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {openBatches.map((batch, index) => (
+              <motion.div
+                key={batch.id}
+                initial={{ opacity: 1, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.4, delay: index * 0.06 }}
+                className="h-full"
+              >
+                <BatchCard batch={batch} />
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-10 flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 text-center">
+            <span className="text-4xl" aria-hidden="true">🧺</span>
+            <h3 className="mt-4 font-heading text-xl font-semibold text-foreground">
+              Harvests are on the way
+            </h3>
+            <p className="mt-2 max-w-md text-sm leading-7 text-muted-foreground">
+              Verified operators have not published an open batch yet. Check back
+              soon or browse all batches for updates.
+            </p>
+          </div>
+        )}
       </div>
     </section>
   )
@@ -317,7 +364,7 @@ export function FinalCta() {
   )
 }
 
-export function HarvestMetaRow({ batch }: { batch: (typeof BATCHES)[number] }) {
+export function HarvestMetaRow({ batch }: { batch: HarvestBatch }) {
   return (
     <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">

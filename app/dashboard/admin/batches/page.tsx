@@ -1,12 +1,138 @@
-import { DashboardPlaceholder } from "@/components/layout/dashboard-shell"
+"use client"
 
-export const metadata = { title: "Batches" }
+import * as React from "react"
+import { Boxes, Loader2 } from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import { apiFetch, getApiErrorMessage } from "@/lib/api"
+import { harvestDateLabel } from "@/lib/batches"
+import { formatBdt } from "@/lib/krishi"
+import type { Batch, BatchStatus } from "@/lib/types"
+
+type BatchesResponse = { success: boolean; data: Batch[] }
+
+const STATUS_LABEL: Record<BatchStatus, string> = {
+  open: "Open",
+  dispatched: "Dispatched",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+}
+
+function statusVariant(status: BatchStatus) {
+  if (status === "open") return "default" as const
+  if (status === "cancelled") return "destructive" as const
+  if (status === "delivered") return "secondary" as const
+  return "outline" as const
+}
 
 export default function AdminBatchesPage() {
+  const [batches, setBatches] = React.useState<Batch[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    apiFetch<BatchesResponse>("/api/v1/batches?all=true")
+      .then((res) => {
+        if (!cancelled) setBatches(res.data ?? [])
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getApiErrorMessage(err, "Failed to load batches."))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   return (
-    <DashboardPlaceholder
-      title="All harvest batches"
-      description="Monitor every batch across the platform and its fulfilment status."
-    />
+    <div className="space-y-6">
+      <div>
+        <p className="text-sm font-medium text-primary">Admin workspace</p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight text-foreground">
+          All harvest batches
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Monitor every batch across the platform, including its operator and
+          fulfilment status.
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card">
+          <Loader2 className="size-8 animate-spin text-primary" />
+          <p className="mt-4 text-sm text-muted-foreground">Loading all batches…</p>
+        </div>
+      ) : error ? (
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm font-medium text-destructive">
+          {error}
+        </div>
+      ) : batches.length === 0 ? (
+        <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 text-center">
+          <Boxes className="size-10 text-muted-foreground" aria-hidden="true" />
+          <h2 className="mt-5 font-heading text-xl font-semibold text-foreground">
+            No batches yet
+          </h2>
+          <p className="mt-2 max-w-md text-sm leading-7 text-muted-foreground">
+            Harvest batches published by verified operators will appear here.
+          </p>
+        </div>
+      ) : (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className="border-b border-border/70 bg-muted/40 text-xs tracking-wide text-muted-foreground uppercase">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Batch</th>
+                    <th className="px-5 py-3 font-semibold">Operator</th>
+                    <th className="px-5 py-3 font-semibold">District</th>
+                    <th className="px-5 py-3 font-semibold">Harvest</th>
+                    <th className="px-5 py-3 font-semibold">Stock</th>
+                    <th className="px-5 py-3 font-semibold">Price</th>
+                    <th className="px-5 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {batches.map((batch) => (
+                    <tr key={batch._id} className="hover:bg-muted/30">
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-foreground">{batch.title}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{batch.cropName}</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        <p className="text-foreground">{batch.operatorName}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{batch.operatorEmail}</p>
+                      </td>
+                      <td className="px-5 py-4 text-muted-foreground">{batch.district}</td>
+                      <td className="px-5 py-4 text-muted-foreground">
+                        {harvestDateLabel(batch.harvestDate)}
+                      </td>
+                      <td className="px-5 py-4 text-muted-foreground">
+                        {batch.availableKg}/{batch.totalKg} kg
+                      </td>
+                      <td className="px-5 py-4 text-muted-foreground">
+                        {formatBdt(batch.pricePerKg)}
+                      </td>
+                      <td className="px-5 py-4">
+                        <Badge variant={statusVariant(batch.status)}>
+                          {STATUS_LABEL[batch.status]}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   )
 }

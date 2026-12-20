@@ -1,14 +1,22 @@
 "use client"
 
 import Link from "next/link"
-import { ShieldAlert } from "lucide-react"
+import { Loader2, ShieldAlert } from "lucide-react"
 
-import { DashboardPlaceholder } from "@/components/layout/dashboard-shell"
+import { BatchForm } from "@/components/dashboard/operator/batch-form"
 import { useAuth } from "@/components/providers/auth-provider"
 import { buttonVariants } from "@/components/ui/button"
 
 export default function AddBatchPage() {
-  const { user } = useAuth()
+  const { user, isPending } = useAuth()
+
+  if (isPending) {
+    return (
+      <div className="flex min-h-[50dvh] items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-primary" aria-label="Loading" />
+      </div>
+    )
+  }
 
   if (user?.role === "operator" && !user.isVerified) {
     return (
@@ -49,10 +57,19 @@ export default function AddBatchPage() {
   }
 
   return (
-    <DashboardPlaceholder
-      title="Add a harvest batch"
-      description="Publish a crop, expected harvest date, total kilos, price per kg, minimum order and delivery charge."
-      action={{ href: "/dashboard/operator/my-batches", label: "View my batches" }}
-    />
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <p className="text-sm font-medium text-primary">Operator workspace</p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight text-foreground">
+          Add a harvest batch
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Publish a crop, expected harvest date, total kilos, price per kg, minimum
+          order and delivery charge.
+        </p>
+      </div>
+
+      <BatchForm redirectTo="/dashboard/operator/my-batches" />
+    </div>
   )
 }

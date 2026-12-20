@@ -4,42 +4,25 @@ import * as React from "react"
 
 import { DashboardStatCard } from "@/components/layout/dashboard-stat-card"
 import { apiFetch } from "@/lib/api"
+import { formatBdt } from "@/lib/krishi"
+import type { AdminOrderStats } from "@/lib/types"
 
-type ListResponse = { data?: unknown[] }
+type StatsResponse = { success: boolean; data: AdminOrderStats }
 
 export function AdminOverviewStats() {
-  const [stats, setStats] = React.useState({
-    users: "—",
-    crops: "—",
-    batches: "0",
-    transactions: "0",
-  })
+  const [stats, setStats] = React.useState<AdminOrderStats | null>(null)
 
   React.useEffect(() => {
     let cancelled = false
 
-    async function load() {
-      const [usersRes, cropsRes] = await Promise.allSettled([
-        apiFetch<ListResponse>("/api/v1/users"),
-        apiFetch<ListResponse>("/api/v1/crops?all=true"),
-      ])
+    apiFetch<StatsResponse>("/api/v1/orders/admin-stats")
+      .then((res) => {
+        if (!cancelled) setStats(res.data)
+      })
+      .catch(() => {
+        if (!cancelled) setStats(null)
+      })
 
-      if (cancelled) return
-
-      setStats((prev) => ({
-        ...prev,
-        users:
-          usersRes.status === "fulfilled" && Array.isArray(usersRes.value.data)
-            ? String(usersRes.value.data.length)
-            : prev.users,
-        crops:
-          cropsRes.status === "fulfilled" && Array.isArray(cropsRes.value.data)
-            ? String(cropsRes.value.data.length)
-            : prev.crops,
-      }))
-    }
-
-    void load()
     return () => {
       cancelled = true
     }
@@ -47,10 +30,30 @@ export function AdminOverviewStats() {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <DashboardStatCard label="Users" value={stats.users} hint="Buyers, operators, admins" icon="users" />
-      <DashboardStatCard label="Crops" value={stats.crops} hint="Master crop list" icon="leaf" />
-      <DashboardStatCard label="Batches" value={stats.batches} hint="All harvest batches" icon="boxes" />
-      <DashboardStatCard label="Transactions" value={stats.transactions} hint="SSLCommerz records" icon="wallet" />
+      <DashboardStatCard
+        label="Total users"
+        value={stats ? String(stats.totalUsers) : "—"}
+        hint="All registered accounts"
+        icon="users"
+      />
+      <DashboardStatCard
+        label="Operators"
+        value={stats ? String(stats.totalOperators) : "—"}
+        hint={`${stats?.pendingVerification ?? 0} waiting for verification`}
+        icon="clipboard"
+      />
+      <DashboardStatCard
+        label="Batches"
+        value={stats ? String(stats.totalBatches) : "—"}
+        hint="All harvest batches"
+        icon="boxes"
+      />
+      <DashboardStatCard
+        label="Revenue"
+        value={stats ? formatBdt(stats.totalRevenue) : "—"}
+        hint="From valid payments"
+        icon="wallet"
+      />
     </div>
   )
 }

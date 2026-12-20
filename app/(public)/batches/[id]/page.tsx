@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Check,
   Info,
+  Loader2,
   MapPin,
   Minus,
   Plus,
@@ -17,28 +18,67 @@ import {
   Truck,
 } from "lucide-react"
 
+import { PreOrderForm } from "@/components/orders/pre-order-form"
 import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useAuth } from "@/components/providers/auth-provider"
-import {
-  BATCHES,
-  formatBdt,
-  formatKg,
-  getBatchById,
-  soldPercent,
-} from "@/lib/krishi"
-import { cn } from "@/lib/utils"
+import { apiFetch, getApiErrorMessage } from "@/lib/api"
+import { toHarvestBatch, toHarvestBatches } from "@/lib/batches"
+import { formatBdt, formatKg, soldPercent, type HarvestBatch } from "@/lib/krishi"
+import type { Batch } from "@/lib/types"
+
+type BatchResponse = { success: boolean; data: Batch }
+type BatchesResponse = { success: boolean; data: Batch[] }
 
 export default function BatchDetailsPage() {
   const params = useParams<{ id: string }>()
-  const batch = getBatchById(params.id)
-  const { user } = useAuth()
 
-  const [quantity, setQuantity] = React.useState(batch?.minOrderKg ?? 5)
+  // undefined = loading, null = not found
+  const [batch, setBatch] = React.useState<HarvestBatch | null | undefined>(undefined)
+  const [related, setRelated] = React.useState<HarvestBatch[]>([])
+  const [quantity, setQuantity] = React.useState(5)
 
-  if (!batch) {
+  React.useEffect(() => {
+    let cancelled = false
+    setBatch(undefined)
+
+    Promise.all([
+      apiFetch<BatchResponse>(`/api/v1/batches/${params.id}`),
+      apiFetch<BatchesResponse>("/api/v1/batches").catch(() => ({ data: [] })),
+    ])
+      .then(([detailRes, listRes]) => {
+        if (cancelled) return
+        const nextBatch = toHarvestBatch(detailRes.data)
+        setBatch(nextBatch)
+        setQuantity(nextBatch.minOrderKg)
+        setRelated(
+          toHarvestBatches(listRes.data ?? [])
+            .filter((b) => b.id !== nextBatch.id && b.status === "open" && b.availableKg > 0)
+            .slice(0, 3),
+        )
+      })
+      .catch((error) => {
+        if (cancelled) return
+        console.error(getApiErrorMessage(error, "Failed to load batch."))
+        setBatch(null)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [params.id])
+
+  if (batch === undefined) {
+    return (
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3">
+        <Loader2 className="size-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading harvest batch…</p>
+      </div>
+    )
+  }
+
+  if (batch === null) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-center px-4 py-24 text-center sm:px-6">
         <span className="text-5xl" aria-hidden="true">🥭</span>
@@ -59,9 +99,6 @@ export default function BatchDetailsPage() {
   const soldOut = batch.availableKg <= 0
   const subtotal = quantity * batch.pricePerKg
   const total = subtotal + batch.deliveryCharge
-  const related = BATCHES.filter(
-    (b) => b.id !== batch.id && b.status === "open" && b.availableKg > 0
-  ).slice(0, 3)
 
   function clamp(next: number) {
     const min = batch!.minOrderKg
@@ -265,25 +302,7 @@ export default function BatchDetailsPage() {
                 </div>
               </dl>
 
-              {user ? (
-                <Link
-                  href={soldOut ? "#" : `/dashboard/user?batch=${batch.id}&kg=${quantity}`}
-                  className={cn(
-                    buttonVariants({ size: "xl", className: "mt-6 w-full rounded-lg" }),
-                    soldOut && "pointer-events-none opacity-50"
-                  )}
-                  aria-disabled={soldOut}
-                >
-                  {soldOut ? "This batch is sold out" : "Continue to pre-order"}
-                </Link>
-              ) : (
-                <Link
-                  href={`/login?next=/batches/${batch.id}`}
-                  className={buttonVariants({ size: "xl", className: "mt-6 w-full rounded-lg" })}
-                >
-                  Login to pre-order
-                </Link>
-              )}
+              <PreOrderForm batch={batch} quantity={quantity} />
 
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
