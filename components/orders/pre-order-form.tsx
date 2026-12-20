@@ -8,6 +8,13 @@ import { toast } from "sonner"
 
 import { buttonVariants, Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useAuth } from "@/components/providers/auth-provider"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { DISTRICTS, formatBdt, type HarvestBatch } from "@/lib/krishi"
@@ -33,9 +40,16 @@ export function PreOrderForm({
   const router = useRouter()
   const { user, isPending } = useAuth()
   const [phone, setPhone] = React.useState("")
-  const [district, setDistrict] = React.useState("Dhaka")
+  const [district, setDistrict] = React.useState("")
   const [address, setAddress] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!user) return
+    setPhone((current) => current || user.phone || "")
+    setDistrict((current) => current || user.district || "Dhaka")
+    setAddress((current) => current || user.address || "")
+  }, [user])
 
   const soldOut = batch.availableKg <= 0
   const passed = harvestPassed(batch.harvestDate)
@@ -154,18 +168,18 @@ export function PreOrderForm({
             <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
               Delivery district
             </span>
-            <select
-              value={district}
-              onChange={(event) => setDistrict(event.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              required
-            >
-              {DISTRICTS.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+            <Select value={district} onValueChange={(value) => setDistrict(value ?? "")}>
+              <SelectTrigger className="h-10 w-full rounded-lg px-3">
+                <SelectValue placeholder="Select district" />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {DISTRICTS.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {item}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
           <label className="block">
             <span className="mb-1.5 block text-xs font-medium text-muted-foreground">

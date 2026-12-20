@@ -1,9 +1,5 @@
 "use client"
 
-import * as React from "react"
-import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
-import { motion } from "motion/react"
 import {
   AlertCircle,
   ArrowRight,
@@ -19,10 +15,14 @@ import {
   Sprout,
   UserRound,
 } from "lucide-react"
+import { motion } from "motion/react"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import * as React from "react"
 import { toast } from "sonner"
 
-import { getDashboardPath, useAuth } from "@/components/providers/auth-provider"
 import { Logo } from "@/components/layout/logo"
+import { getDashboardPath, useAuth } from "@/components/providers/auth-provider"
 import { FarmerMotion } from "@/components/shared/farmer-motion"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,6 +41,12 @@ import { cn } from "@/lib/utils"
  * This makes session cookies work reliably in local/LAN dev.
  */
 const AUTH_BASE_URL = (process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "").replace(/\/$/, "")
+
+const DEMO_ACCOUNTS = [
+  { key: "admin", label: "Admin", email: "admin@gmail.com", icon: ShieldCheck },
+  { key: "operator", label: "Operator", email: "operator1@gmail.com", icon: Sprout },
+  { key: "buyer", label: "Buyer", email: "buyer1@gmail.com", icon: UserRound },
+] as const
 
 function AuthShell({
   title,
@@ -131,6 +137,7 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(false)
+  const [demoLoading, setDemoLoading] = React.useState<string | null>(null)
 
   const nextPath = params.get("next")
 
@@ -141,22 +148,24 @@ export function LoginForm() {
     }
   }, [user, nextPath, router])
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function performLogin(loginEmail: string, loginPassword: string, demoKey?: string) {
     setError(null)
 
-    if (!email.trim() || !password) {
+    const normalizedEmail = loginEmail.trim()
+    if (!normalizedEmail || !loginPassword) {
       setError("Email and password are required.")
       return
     }
 
-    setLoading(true)
+    if (demoKey) setDemoLoading(demoKey)
+    else setLoading(true)
+
     try {
       const res = await fetch(`${AUTH_BASE_URL}/api/auth/sign-in/email`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: normalizedEmail, password: loginPassword }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
@@ -186,7 +195,13 @@ export function LoginForm() {
       setError("Unable to reach the server. Please try again.")
     } finally {
       setLoading(false)
+      setDemoLoading(null)
     }
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void performLogin(email, password)
   }
 
   return (
@@ -258,13 +273,44 @@ export function LoginForm() {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || demoLoading !== null}
           className={cn(buttonVariants({ size: "xl", className: "w-full rounded-lg" }), "disabled:opacity-60")}
         >
           {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           {loading ? "Logging in…" : "Log in"}
           {!loading && <ArrowRight aria-hidden="true" />}
         </button>
+
+        <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+          <p className="text-center text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Quick demo login
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {DEMO_ACCOUNTS.map((account) => {
+              const Icon = account.icon
+              const busy = demoLoading === account.key || loading
+              return (
+                <button
+                  key={account.key}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void performLogin(account.email, "Abcd1234", account.key)}
+                  className="flex items-center justify-center gap-4 rounded-lg border border-border-strong bg-card px-2 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-60"
+                >
+                  {demoLoading === account.key ? (
+                    <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+                  ) : (
+                    <Icon className="size-4 text-primary" aria-hidden="true" />
+                  )}
+                  {account.label}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            One-click login · Password: Abcd1234
+          </p>
+        </div>
 
         <div className="relative py-1 text-center">
           <span className="relative z-10 bg-card px-3 text-xs text-muted-foreground">or</span>

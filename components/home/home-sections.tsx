@@ -1,23 +1,26 @@
 "use client"
 
-import * as React from "react"
-import Image from "next/image"
-import Link from "next/link"
-import { motion } from "motion/react"
 import {
   ArrowRight,
   BadgeCheck,
   Banknote,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Leaf,
   Loader2,
   PackageCheck,
+  Quote,
   ShieldCheck,
   Sparkles,
   Star,
   Truck,
 } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import Image from "next/image"
+import Link from "next/link"
+import * as React from "react"
 
 import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
@@ -26,6 +29,7 @@ import { apiFetch } from "@/lib/api"
 import { toHarvestBatches } from "@/lib/batches"
 import { CROP_CATEGORIES, type HarvestBatch } from "@/lib/krishi"
 import type { Batch } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const HOW_STEPS = [
   {
@@ -60,20 +64,72 @@ const TESTIMONIALS = [
   {
     name: "Tahmina Islam",
     role: "Buyer, Dhaka",
+    rating: 5,
     quote:
       "I pre-ordered Himsagar mangoes two weeks before harvest. The taste was exactly like my village home — and I knew which farm it came from.",
   },
   {
     name: "Abdul Karim",
     role: "Operator, Rajshahi",
+    rating: 5,
     quote:
       "Pre-orders let us plan picking and packing with confidence. We get a fair price and the buyer gets fresh produce without middlemen.",
   },
   {
     name: "Rashed Ahmed",
     role: "Buyer, Chattogram",
+    rating: 5,
     quote:
       "The batch updates were clear from payment to delivery. SSLCommerz payment felt safe and the delivery was on the promised date.",
+  },
+  {
+    name: "Nasrin Akter",
+    role: "Buyer, Sylhet",
+    rating: 5,
+    quote:
+      "The harvest date and the farm name were right there on the page. I could plan a family meal around a mango batch instead of guessing at the market.",
+  },
+  {
+    name: "Mizanur Rahman",
+    role: "Operator, Naogaon",
+    rating: 4,
+    quote:
+      "Earlier we sold to middlemen at whatever price they offered. With pre-orders we know the quantity before we pick, so much less produce goes to waste.",
+  },
+  {
+    name: "Farhana Yeasmin",
+    role: "Buyer, Khulna",
+    rating: 5,
+    quote:
+      "The five kilo minimum was perfect for our small office. The delivery charge was shown before I paid — no surprise at the door.",
+  },
+  {
+    name: "Jahangir Alam",
+    role: "Operator, Cumilla",
+    rating: 5,
+    quote:
+      "Verification took a day, but it is worth it. Buyers trust the batch because the admin badge is real and the status updates are honest.",
+  },
+  {
+    name: "Sumaiya Kabir",
+    role: "Buyer, Rajshahi",
+    rating: 4,
+    quote:
+      "I ordered rice from a farmer group I could actually trace. The status changed from dispatched to delivered and the packet arrived the next morning.",
+  },
+  {
+    name: "Delwar Hossain",
+    role: "Buyer, Barishal",
+    rating: 5,
+    quote:
+      "Payment confirmation was quick and the available kilos updated instantly. That transparency made me comfortable ordering a second batch.",
+  },
+  {
+    name: "Asia Begum",
+    role: "Operator, Dinajpur",
+    rating: 5,
+    quote:
+      "Our group grows honey and dairy alongside fruit. Getting the same careful batch listing helps us get a fair price and gives buyers a traceable product.",
   },
 ]
 
@@ -282,38 +338,126 @@ export function WhyChooseUs() {
 }
 
 export function Testimonials() {
+  const [active, setActive] = React.useState(0)
+  const [paused, setPaused] = React.useState(false)
+  const total = TESTIMONIALS.length
+  const item = TESTIMONIALS[active]
+
+  React.useEffect(() => {
+    if (paused) return
+    const timer = window.setInterval(() => {
+      setActive((current) => (current + 1) % total)
+    }, 6500)
+    return () => window.clearInterval(timer)
+  }, [paused, total])
+
+  function move(direction: number) {
+    setActive((current) => (current + direction + total) % total)
+  }
+
   return (
     <section className="bg-muted/40 py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Community voices"
-          title="Trusted by buyers and growers"
-          align="center"
-        />
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {TESTIMONIALS.map((item, index) => (
-            <motion.figure
-              key={item.name}
-              initial={{ opacity: 1, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.4, delay: index * 0.08 }}
-              className="flex h-full flex-col rounded-2xl border border-border/70 bg-card p-6 shadow-[0_10px_30px_-24px_var(--shadow-color)]"
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <SectionHeading
+            eyebrow="Community voices"
+            title="Trusted by buyers and growers"
+            description="Real stories from the people growing, buying and sharing the harvest."
+          />
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => move(-1)}
+              aria-label="Previous story"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
             >
-              <div className="flex gap-1 text-harvest" aria-label="5 out of 5 stars">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className="size-4 fill-current" aria-hidden="true" />
-                ))}
-              </div>
-              <blockquote className="mt-4 flex-1 text-sm leading-7 text-card-foreground">
-                “{item.quote}”
-              </blockquote>
-              <figcaption className="mt-5 border-t border-border/70 pt-4">
-                <p className="font-semibold text-foreground">{item.name}</p>
-                <p className="text-xs text-muted-foreground">{item.role}</p>
-              </figcaption>
-            </motion.figure>
-          ))}
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => move(1)}
+              aria-label="Next story"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
+            >
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="relative mt-10 overflow-hidden rounded-3xl border border-border/70 bg-card px-6 py-10 shadow-[0_30px_80px_-50px_var(--shadow-color)] sm:px-10 sm:py-12"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+        >
+          <div aria-hidden="true" className="bg-hero-mesh absolute inset-0 opacity-30" />
+          <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-12">
+            <AnimatePresence mode="wait">
+              <motion.figure
+                key={item.name}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -18 }}
+                transition={{ duration: 0.3 }}
+                className="min-w-0"
+              >
+                <Quote className="size-10 text-primary/25" aria-hidden="true" />
+                <div
+                  className="mt-5 flex items-center gap-1"
+                  aria-label={`${item.rating} out of 5 stars`}
+                >
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star
+                      key={i}
+                      className={cn(
+                        "size-4",
+                        i < item.rating ? "fill-current text-harvest" : "text-border-strong",
+                      )}
+                      aria-hidden="true"
+                    />
+                  ))}
+                  <span className="ml-2 text-xs font-semibold text-muted-foreground">
+                    {item.rating}.0
+                  </span>
+                </div>
+                <blockquote className="mt-5 font-heading text-xl leading-relaxed font-medium text-card-foreground text-balance sm:text-2xl">
+                  “{item.quote}”
+                </blockquote>
+                <figcaption className="mt-7 flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 font-heading text-sm font-semibold text-primary">
+                    {item.name
+                      .split(" ")
+                      .map((part) => part[0])
+                      .join("")}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-foreground">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">{item.role}</p>
+                  </div>
+                </figcaption>
+              </motion.figure>
+            </AnimatePresence>
+          </div>
+
+          <div className="relative mt-9 flex items-center justify-between gap-4 border-t border-border/70 pt-5 text-xs text-muted-foreground">
+            <span className="font-mono font-semibold tracking-widest">
+              {String(active + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+            </span>
+            <div className="flex flex-1 gap-1.5 sm:max-w-xs">
+              {TESTIMONIALS.map((story, index) => (
+                <button
+                  key={story.name}
+                  type="button"
+                  onClick={() => setActive(index)}
+                  aria-label={`Go to story ${index + 1}`}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition-all",
+                    index === active ? "bg-primary" : "bg-border-strong hover:bg-primary/40",
+                  )}
+                />
+              ))}
+            </div>
+            <span className="hidden sm:inline">Hover to pause</span>
+          </div>
         </div>
       </div>
     </section>

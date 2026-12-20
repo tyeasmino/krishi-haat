@@ -7,6 +7,13 @@ import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { toHarvestBatches } from "@/lib/batches"
 import { CROP_CATEGORIES, type CropCategory, type HarvestBatch } from "@/lib/krishi"
@@ -95,39 +102,54 @@ export default function BatchesPage() {
             </label>
 
             <div className="flex items-center gap-2">
-              <label className="sr-only" htmlFor="category-filter">
-                Category
-              </label>
-              <select
-                id="category-filter"
+              <Select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as CropCategory | "All")}
-                className="h-11 min-w-0 flex-1 rounded-lg border border-border-strong bg-background px-3 text-sm text-foreground outline-none focus-visible:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/20 sm:min-w-40"
+                onValueChange={(value) => setCategory((value as CropCategory | "All") ?? "All")}
               >
-                <option value="All">All categories</option>
-                {CROP_CATEGORIES.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.icon} {c.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  className="h-11 min-w-0 flex-1 rounded-lg px-3 sm:min-w-40"
+                  aria-label="Filter by category"
+                >
+                  <SelectValue placeholder="All categories">
+                    {(value) => {
+                      const name = String(value ?? "All")
+                      if (name === "All") return "All categories"
+                      const found = CROP_CATEGORIES.find((c) => c.name === name)
+                      return found ? `${found.icon} ${found.name}` : name
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectItem value="All">All categories</SelectItem>
+                  {CROP_CATEGORIES.map((c) => (
+                    <SelectItem key={c.name} value={c.name}>
+                      {c.icon} {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <label className="sr-only" htmlFor="district-filter">
-                District
-              </label>
-              <select
-                id="district-filter"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-lg border border-border-strong bg-background px-3 text-sm text-foreground outline-none focus-visible:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/20 sm:min-w-40"
-              >
-                <option value="All">All districts</option>
-                {districts.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <Select value={district} onValueChange={(value) => setDistrict(value ?? "All")}>
+                <SelectTrigger
+                  className="h-11 min-w-0 flex-1 rounded-lg px-3 sm:min-w-40"
+                  aria-label="Filter by district"
+                >
+                  <SelectValue placeholder="All districts">
+                    {(value) => {
+                      const name = String(value ?? "All")
+                      return name === "All" ? "All districts" : name
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectItem value="All">All districts</SelectItem>
+                  {districts.map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

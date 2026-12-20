@@ -8,11 +8,25 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import type { AppUser } from "@/lib/types"
 
 type UsersResponse = { success: boolean; data: AppUser[] }
 type UserResponse = { success: boolean; data: AppUser; message?: string }
+
+const ROLE_LABEL: Record<string, string> = {
+  all: "All roles",
+  user: "Buyer",
+  operator: "Operator",
+  admin: "Admin",
+}
 
 export function UsersManager() {
   const [users, setUsers] = React.useState<AppUser[]>([])
@@ -59,22 +73,41 @@ export function UsersManager() {
 
   return (
     <Card>
-      <CardHeader className="gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>User management</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">Review accounts and verify operators before they can post batches.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label htmlFor="user-search" className="sr-only">
+            Search by name or email
+          </label>
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name/email..." className="pl-9 sm:w-64" />
+            <Input
+              id="user-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name or email..."
+              className="h-10 pl-9"
+            />
           </div>
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
-            <option value="">All roles</option>
-            <option value="user">Buyer</option>
-            <option value="operator">Operator</option>
-            <option value="admin">Admin</option>
-          </select>
+          <Select
+            value={role || "all"}
+            onValueChange={(value) => setRole(value && value !== "all" ? value : "")}
+          >
+            <SelectTrigger className="h-10 w-full rounded-lg px-3 sm:w-40" aria-label="Filter by role">
+              <SelectValue placeholder="All roles">
+                {(value) => ROLE_LABEL[String(value ?? "all")] ?? "All roles"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectItem value="all">All roles</SelectItem>
+              <SelectItem value="user">Buyer</SelectItem>
+              <SelectItem value="operator">Operator</SelectItem>
+              <SelectItem value="admin">Admin</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
       <CardContent>

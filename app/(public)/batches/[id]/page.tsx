@@ -38,6 +38,7 @@ export default function BatchDetailsPage() {
   const [batch, setBatch] = React.useState<HarvestBatch | null | undefined>(undefined)
   const [related, setRelated] = React.useState<HarvestBatch[]>([])
   const [quantity, setQuantity] = React.useState(5)
+  const [quantityDraft, setQuantityDraft] = React.useState("5")
 
   React.useEffect(() => {
     let cancelled = false
@@ -52,6 +53,7 @@ export default function BatchDetailsPage() {
         const nextBatch = toHarvestBatch(detailRes.data)
         setBatch(nextBatch)
         setQuantity(nextBatch.minOrderKg)
+        setQuantityDraft(String(nextBatch.minOrderKg))
         setRelated(
           toHarvestBatches(listRes.data ?? [])
             .filter((b) => b.id !== nextBatch.id && b.status === "open" && b.availableKg > 0)
@@ -103,7 +105,9 @@ export default function BatchDetailsPage() {
   function clamp(next: number) {
     const min = batch!.minOrderKg
     const max = Math.max(min, batch!.availableKg)
-    setQuantity(Math.min(Math.max(next, min), max))
+    const safe = Math.min(Math.max(next, min), max)
+    setQuantity(safe)
+    setQuantityDraft(String(safe))
   }
 
   return (
@@ -249,7 +253,7 @@ export default function BatchDetailsPage() {
                     type="button"
                     onClick={() => clamp(quantity - 1)}
                     disabled={soldOut || quantity <= batch.minOrderKg}
-                    aria-label="Decrease quantity"
+                    aria-label="Decrease quantity by 1 kg"
                     className="inline-flex size-11 items-center justify-center rounded-lg border border-border-strong bg-background text-foreground transition-colors hover:border-primary/40 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <Minus className="size-4" aria-hidden="true" />
@@ -257,12 +261,28 @@ export default function BatchDetailsPage() {
                   <div className="relative flex-1">
                     <Input
                       id="quantity"
-                      type="number"
-                      min={batch.minOrderKg}
-                      max={Math.max(batch.minOrderKg, batch.availableKg)}
-                      value={quantity}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={quantityDraft}
                       disabled={soldOut}
-                      onChange={(e) => clamp(Number(e.target.value) || batch.minOrderKg)}
+                      onFocus={(event) => event.currentTarget.select()}
+                      onChange={(event) => {
+                        const raw = event.target.value.replace(/[^0-9]/g, "")
+                        setQuantityDraft(raw)
+                        const parsed = Number(raw)
+                        if (Number.isFinite(parsed) && parsed > 0) {
+                          setQuantity(Math.floor(parsed))
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = Number(quantityDraft)
+                        clamp(
+                          Number.isFinite(parsed) && parsed > 0
+                            ? parsed
+                            : batch.minOrderKg,
+                        )
+                      }}
                       className="h-11 text-center text-base font-semibold"
                     />
                     <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
@@ -273,12 +293,15 @@ export default function BatchDetailsPage() {
                     type="button"
                     onClick={() => clamp(quantity + 1)}
                     disabled={soldOut || quantity >= Math.max(batch.minOrderKg, batch.availableKg)}
-                    aria-label="Increase quantity"
+                    aria-label="Increase quantity by 1 kg"
                     className="inline-flex size-11 items-center justify-center rounded-lg border border-border-strong bg-background text-foreground transition-colors hover:border-primary/40 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <Plus className="size-4" aria-hidden="true" />
                   </button>
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Type an exact number of kilos, or use the + / – buttons to change by 1 kg.
+                </p>
               </div>
 
               <dl className="mt-6 space-y-3 border-t border-border/70 pt-6 text-sm">

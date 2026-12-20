@@ -2,12 +2,12 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowRight, Bot, Leaf, Sparkles, UserRound } from "lucide-react"
+import { AlertCircle, ArrowRight, Bot, Leaf, Sparkles, UserRound } from "lucide-react"
 
 import { SectionHeading } from "@/components/shared/section-heading"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { BATCHES } from "@/lib/krishi"
+import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 const SUGGESTIONS = [
@@ -27,65 +27,44 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ]
 
-function buildReply(prompt: string): string {
-  const text = prompt.toLowerCase()
-
-  if (text.includes("mango")) {
-    const mangoes = BATCHES.filter((b) => b.cropName.toLowerCase().includes("mango") && b.availableKg > 0)
-    return mangoes.length
-      ? `Right now ${mangoes.length} mango batch(es) are open: ${mangoes
-          .map((b) => `${b.title} in ${b.district} (৳${b.pricePerKg}/kg, ${b.availableKg} kg left)`)
-          .join("; ")}. Open a batch to book your kilos.`
-      : "No mango batches are open right now. Check the Harvest Batches page for the latest updates."
-  }
-
-  if (text.includes("payment") || text.includes("pay") || text.includes("secure")) {
-    return "Pre-orders are paid through SSLCommerz. Your quantity is reserved only after payment is validated; available kilos go down at that point. If a harvest is cancelled by the operator, paid orders become refund pending."
-  }
-
-  if (text.includes("sylhet")) {
-    const batches = BATCHES.filter((b) => b.district === "Sylhet" && b.availableKg > 0)
-    return batches.length
-      ? `In Sylhet you can currently pre-order: ${batches
-          .map((b) => `${b.cropName} from ${b.farmName} (${b.availableKg} kg left)`)
-          .join("; ")}.`
-      : "There are no open batches from Sylhet at the moment."
-  }
-
-  if (text.includes("deliver") || text.includes("dispatch")) {
-    return "Once harvest day passes, the operator marks the batch dispatched and then delivered. Every confirmed order follows the batch status, so you can track it in your User Dashboard."
-  }
-
-  if (text.includes("operator") || text.includes("sell") || text.includes("farmer")) {
-    return "Farmer groups register as Operators. An admin verifies the account, then the operator can post harvest batches with crop, district, harvest date, price per kg, minimum order and delivery charge."
-  }
-
-  return "I can help with open batches, prices, harvest dates, payments, delivery and operator verification. Try asking about a specific crop or district — or browse all open harvests from the button below."
-}
+type ChatResponse = { success: boolean; data: { answer: string; batchCount: number } }
 
 export default function AiAssistantPage() {
   const [messages, setMessages] = React.useState<Message[]>(INITIAL_MESSAGES)
   const [input, setInput] = React.useState("")
   const [thinking, setThinking] = React.useState(false)
+  const [error, setError] = React.useState("")
   const endRef = React.useRef<HTMLDivElement>(null)
 
   React.useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }, [messages])
 
-  function send(prompt: string) {
+  async function send(prompt: string) {
     const value = prompt.trim()
     if (!value || thinking) return
-    setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: value }])
+    setError("")
+    setMessages((prev) => [
+      ...prev.filter((message) => message.id !== -1),
+      { id: Date.now(), role: "user", content: value },
+    ])
     setInput("")
     setThinking(true)
-    window.setTimeout(() => {
+
+    try {
+      const res = await apiFetch<ChatResponse>("/api/v1/ai/chat", {
+        method: "POST",
+        json: { message: value },
+      })
       setMessages((prev) => [
-        ...prev,
-        { id: Date.now() + 1, role: "assistant", content: buildReply(value) },
+        ...prev.filter((message) => message.id !== -1),
+        { id: Date.now() + 1, role: "assistant", content: res.data.answer },
       ])
+    } catch (cause) {
+      setError(getApiErrorMessage(cause, "The assistant is unavailable right now."))
+    } finally {
       setThinking(false)
-    }, 450)
+    }
   }
 
   return (

@@ -2,15 +2,35 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Save } from "lucide-react"
+import { format, isBefore, parseISO, startOfDay } from "date-fns"
+import {
+  CalendarDays,
+  CircleDollarSign,
+  Image as ImageIcon,
+  Loader2,
+  MapPin,
+  Package,
+  Save,
+  Sprout,
+  Tag,
+} from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useAuth } from "@/components/providers/auth-provider"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import type { Batch, Crop } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 type CropsResponse = { success: boolean; data: Crop[] }
 type BatchResponse = { success: boolean; data: Batch; message?: string }
@@ -26,6 +46,12 @@ type FormState = {
   pricePerKg: string
   minOrderKg: string
   deliveryCharge: string
+}
+
+function parseDateValue(value: string) {
+  if (!value) return undefined
+  const date = parseISO(value)
+  return Number.isNaN(date.getTime()) ? undefined : date
 }
 
 function initialForm(initial?: Batch, district = ""): FormState {
@@ -58,6 +84,84 @@ function initialForm(initial?: Batch, district = ""): FormState {
   }
 }
 
+type SectionIcon = React.ComponentType<{ className?: string }>
+
+function FormSection({
+  step,
+  title,
+  description,
+  icon: Icon,
+  children,
+}: {
+  step: string
+  title: string
+  description: string
+  icon: SectionIcon
+  children: React.ReactNode
+}) {
+  return (
+    <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-[0_20px_60px_-34px_var(--shadow-color)] sm:p-6">
+      <div className="flex items-start gap-3 border-b border-border/60 pb-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold tracking-[0.18em] text-primary uppercase">
+            Step {step}
+          </p>
+          <h2 className="mt-0.5 font-heading text-lg font-semibold text-foreground">{title}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <div className="grid gap-4 pt-5 sm:grid-cols-2">{children}</div>
+    </section>
+  )
+}
+
+function Field({
+  label,
+  htmlFor,
+  hint,
+  className,
+  children,
+}: {
+  label: string
+  htmlFor?: string
+  hint?: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
+        {label}
+      </label>
+      {children}
+      {hint ? <p className="text-xs leading-5 text-muted-foreground">{hint}</p> : null}
+    </div>
+  )
+}
+
+function PreviewRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: SectionIcon
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="flex items-center gap-2 text-muted-foreground">
+        <Icon className="size-3.5" aria-hidden="true" />
+        {label}
+      </span>
+      <span className="max-w-[62%] truncate font-medium text-foreground">{value}</span>
+    </div>
+  )
+}
+
 export function BatchForm({
   initial,
   redirectTo,
@@ -73,6 +177,8 @@ export function BatchForm({
   const [loadingCrops, setLoadingCrops] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
   const [form, setForm] = React.useState<FormState>(() => initialForm(initial, user?.district ?? ""))
+  const [dateOpen, setDateOpen] = React.useState(false)
+  const today = React.useMemo(() => startOfDay(new Date()), [])
 
   React.useEffect(() => {
     let cancelled = false
@@ -116,6 +222,16 @@ export function BatchForm({
       return
     }
 
+    const harvestDate = parseDateValue(form.harvestDate)
+    if (!harvestDate) {
+      toast.error("Please select a valid harvest date.")
+      return
+    }
+    if (isBefore(startOfDay(harvestDate), today)) {
+      toast.error("Harvest date cannot be in the past.")
+      return
+    }
+
     setSaving(true)
     try {
       const body = {
@@ -148,93 +264,262 @@ export function BatchForm({
     }
   }
 
+  const selectedCrop = crops.find((crop) => crop._id === form.cropId)
+  const harvestDate = parseDateValue(form.harvestDate)
+  const totalKg = Number(form.totalKg)
+  const pricePerKg = Number(form.pricePerKg)
+  const minOrderKg = Number(form.minOrderKg)
+  const batchValue = totalKg > 0 && pricePerKg > 0 ? totalKg * pricePerKg : 0
+  const minOrderValue = minOrderKg > 0 && pricePerKg > 0 ? minOrderKg * pricePerKg : 0
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{initial ? "Edit harvest batch" : "Harvest batch details"}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-medium">Crop</label>
-            <select
-              value={form.cropId}
-              onChange={(e) => handleCropChange(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              required
+    <form
+      onSubmit={handleSubmit}
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
+    >
+      <div className="space-y-5">
+        <FormSection
+          step="01"
+          title="Harvest identity"
+          description="What you are harvesting and how buyers will recognise it."
+          icon={Sprout}
+        >
+          <Field
+            label="Crop"
+            className="sm:col-span-2"
+            hint={initial ? "Crop cannot be changed while the batch is open." : undefined}
+          >
+            <Select
+              value={form.cropId || undefined}
+              onValueChange={(value) => handleCropChange(value ?? "")}
               disabled={Boolean(initial)}
             >
-              <option value="">
-                {loadingCrops ? "Loading crops…" : "Select an active crop"}
-              </option>
-              {crops.map((crop) => (
-                <option key={crop._id} value={crop._id}>
-                  {crop.name} ({crop.category})
-                </option>
-              ))}
-            </select>
-            {initial && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Crop cannot be changed while the batch is open.
-              </p>
-            )}
-          </div>
+              <SelectTrigger className="h-10 w-full rounded-lg px-3">
+                <SelectValue placeholder={loadingCrops ? "Loading crops…" : "Select an active crop"}>
+                  {(value) => {
+                    if (!value) return loadingCrops ? "Loading crops…" : "Select an active crop"
+                    const crop = crops.find((item) => item._id === value)
+                    return crop ? `${crop.name} (${crop.category})` : "Select an active crop"
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {crops.map((crop) => (
+                  <SelectItem key={crop._id} value={crop._id}>
+                    {crop.name} ({crop.category})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-medium">Batch title</label>
-            <Input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="Rajshahi Himsagar, early harvest" required />
-          </div>
+          <Field label="Batch title" htmlFor="batch-title" className="sm:col-span-2">
+            <Input
+              id="batch-title"
+              value={form.title}
+              onChange={(e) => update("title", e.target.value)}
+              placeholder="Rajshahi Himsagar, early harvest"
+              className="h-10"
+              required
+            />
+          </Field>
 
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-medium">Description</label>
+          <Field label="Description" htmlFor="batch-description" className="sm:col-span-2">
             <textarea
+              id="batch-description"
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
               placeholder="Farm, quality, packing and delivery details…"
               required
-              className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
-          </div>
+          </Field>
+        </FormSection>
 
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-medium">Image URL</label>
-            <Input value={form.image} onChange={(e) => update("image", e.target.value)} placeholder="https://..." required />
-          </div>
+        <FormSection
+          step="02"
+          title="Media & location"
+          description="Where the harvest comes from and when it will be picked."
+          icon={MapPin}
+        >
+          <Field label="Image URL" htmlFor="batch-image">
+            <Input
+              id="batch-image"
+              value={form.image}
+              onChange={(e) => update("image", e.target.value)}
+              placeholder="https://..."
+              className="h-10"
+              required
+            />
+          </Field>
 
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">District</label>
-            <Input value={form.district} onChange={(e) => update("district", e.target.value)} placeholder="Rajshahi" required />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Expected harvest date</label>
-            <Input type="date" value={form.harvestDate} onChange={(e) => update("harvestDate", e.target.value)} required />
-          </div>
+          <Field label="District" htmlFor="batch-district">
+            <Input
+              id="batch-district"
+              value={form.district}
+              onChange={(e) => update("district", e.target.value)}
+              placeholder="Rajshahi"
+              className="h-10"
+              required
+            />
+          </Field>
 
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Total kg</label>
-            <Input type="number" min={1} value={form.totalKg} onChange={(e) => update("totalKg", e.target.value)} required />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Price per kg (BDT)</label>
-            <Input type="number" min={1} value={form.pricePerKg} onChange={(e) => update("pricePerKg", e.target.value)} required />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Minimum order (kg)</label>
-            <Input type="number" min={1} value={form.minOrderKg} onChange={(e) => update("minOrderKg", e.target.value)} required />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Delivery charge (BDT)</label>
-            <Input type="number" min={0} value={form.deliveryCharge} onChange={(e) => update("deliveryCharge", e.target.value)} required />
-          </div>
+          <Field
+            label="Expected harvest date"
+            className="sm:col-span-2"
+            hint="Expected picking date. Buyers can pre-order until this date; past dates are blocked."
+          >
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger
+                type="button"
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "h-10 w-full justify-start rounded-lg px-3 text-left font-normal",
+                  !form.harvestDate && "text-muted-foreground",
+                )}
+              >
+                <CalendarDays aria-hidden="true" />
+                {harvestDate ? format(harvestDate, "PPP") : "Pick a harvest date"}
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={harvestDate}
+                  onSelect={(date) => {
+                    if (!date) return
+                    update("harvestDate", format(date, "yyyy-MM-dd"))
+                    setDateOpen(false)
+                  }}
+                  disabled={{ before: today }}
+                  startMonth={today}
+                  defaultMonth={harvestDate ?? today}
+                  autoFocus
+                />
+              </PopoverContent>
+            </Popover>
+          </Field>
+        </FormSection>
 
-          <div className="sm:col-span-2">
-            <Button type="submit" disabled={saving || loadingCrops}>
+        <FormSection
+          step="03"
+          title="Pricing & quantity"
+          description="Stock available and the smallest order a buyer can place."
+          icon={CircleDollarSign}
+        >
+          <Field label="Total stock (kg)" htmlFor="batch-total">
+            <Input
+              id="batch-total"
+              type="number"
+              min={1}
+              value={form.totalKg}
+              onChange={(e) => update("totalKg", e.target.value)}
+              className="h-10"
+              required
+            />
+          </Field>
+          <Field label="Price per kg (BDT)" htmlFor="batch-price">
+            <Input
+              id="batch-price"
+              type="number"
+              min={1}
+              value={form.pricePerKg}
+              onChange={(e) => update("pricePerKg", e.target.value)}
+              className="h-10"
+              required
+            />
+          </Field>
+          <Field label="Minimum order (kg)" htmlFor="batch-min">
+            <Input
+              id="batch-min"
+              type="number"
+              min={1}
+              value={form.minOrderKg}
+              onChange={(e) => update("minOrderKg", e.target.value)}
+              className="h-10"
+              required
+            />
+          </Field>
+          <Field label="Delivery charge (BDT)" htmlFor="batch-delivery">
+            <Input
+              id="batch-delivery"
+              type="number"
+              min={0}
+              value={form.deliveryCharge}
+              onChange={(e) => update("deliveryCharge", e.target.value)}
+              className="h-10"
+              required
+            />
+          </Field>
+        </FormSection>
+      </div>
+
+      <aside className="space-y-4 lg:sticky lg:top-6">
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_20px_60px_-34px_var(--shadow-color)]">
+          <div
+            className={cn(
+              "relative grid h-32 place-items-center bg-muted bg-cover bg-center",
+              !form.image && "bg-[radial-gradient(circle_at_top_left,var(--primary)_0,transparent_60%)]",
+            )}
+            style={form.image ? { backgroundImage: `url("${form.image}")` } : undefined}
+          >
+            {!form.image && <ImageIcon className="size-8 text-primary/40" aria-hidden="true" />}
+            <span className="absolute bottom-3 left-3 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground">
+              Live preview
+            </span>
+          </div>
+          <div className="space-y-4 p-5">
+            <div>
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-primary uppercase">
+                <Tag className="size-3" aria-hidden="true" />
+                {selectedCrop ? `${selectedCrop.name} · ${selectedCrop.category}` : "Select a crop"}
+              </p>
+              <h3 className="mt-1.5 line-clamp-2 font-heading text-base font-semibold text-foreground">
+                {form.title || "Your batch title"}
+              </h3>
+            </div>
+
+            <div className="space-y-2 border-t border-border/60 pt-4 text-xs">
+              <PreviewRow icon={MapPin} label="District" value={form.district || "Not set"} />
+              <PreviewRow
+                icon={CalendarDays}
+                label="Harvest"
+                value={harvestDate ? format(harvestDate, "PPP") : "Not set"}
+              />
+              <PreviewRow icon={Package} label="Stock" value={`${form.totalKg || "0"} kg`} />
+              <PreviewRow
+                icon={CircleDollarSign}
+                label="Price"
+                value={pricePerKg > 0 ? `${pricePerKg} BDT/kg` : "Not set"}
+              />
+            </div>
+
+            {batchValue > 0 && (
+              <div className="rounded-xl bg-primary/10 p-3 text-xs">
+                <p className="text-muted-foreground">Full batch value</p>
+                <p className="mt-0.5 font-heading text-lg font-semibold text-primary">
+                  ৳ {batchValue.toLocaleString("en-BD")}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Min order ৳ {minOrderValue.toLocaleString("en-BD")}
+                </p>
+              </div>
+            )}
+
+            <Button type="submit" disabled={saving || loadingCrops} className="w-full rounded-lg">
               {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
               {initial ? "Update batch" : "Publish batch"}
             </Button>
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+
+        <div className="rounded-2xl border border-border/70 bg-muted/30 p-4 text-xs leading-5 text-muted-foreground">
+          <p className="font-semibold text-foreground">Before you publish</p>
+          <p className="mt-1">
+            Only verified operators can publish. Buyers can see and pre-order the batch as soon as
+            it goes live.
+          </p>
+        </div>
+      </aside>
+    </form>
   )
 }

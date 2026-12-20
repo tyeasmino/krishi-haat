@@ -1,13 +1,21 @@
 "use client"
 
-import * as React from "react"
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react"
+import * as React from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import type { Crop } from "@/lib/types"
 
@@ -134,48 +142,95 @@ export function CropsManager() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Crop name</label>
-              <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Himsagar Mango" required />
+              <label htmlFor="crop-name" className="mb-1.5 block text-sm font-medium text-foreground">
+                Crop name
+              </label>
+              <Input
+                id="crop-name"
+                value={form.name}
+                onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="Himsagar Mango"
+                className="h-10"
+                required
+              />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Category</label>
-              <select
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Category</label>
+              <Select
                 value={form.category}
-                onChange={(e) => setForm((p) => ({ ...p, category: e.target.value as CropForm["category"] }))}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                onValueChange={(value) =>
+                  setForm((p) => ({ ...p, category: value as CropForm["category"] }))
+                }
               >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-10 w-full rounded-lg px-3">
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Image URL</label>
-              <Input value={form.image} onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))} placeholder="https://..." required />
+              <label htmlFor="crop-image" className="mb-1.5 block text-sm font-medium text-foreground">
+                Image URL
+              </label>
+              <Input
+                id="crop-image"
+                value={form.image}
+                onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
+                placeholder="https://..."
+                className="h-10"
+                required
+              />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Season</label>
-              <Input value={form.season} onChange={(e) => setForm((p) => ({ ...p, season: e.target.value }))} placeholder="May to July" required />
+              <label htmlFor="crop-season" className="mb-1.5 block text-sm font-medium text-foreground">
+                Season
+              </label>
+              <Input
+                id="crop-season"
+                value={form.season}
+                onChange={(e) => setForm((p) => ({ ...p, season: e.target.value }))}
+                placeholder="May to July"
+                className="h-10"
+                required
+              />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Description</label>
+              <label htmlFor="crop-description" className="mb-1.5 block text-sm font-medium text-foreground">
+                Description
+              </label>
               <textarea
+                id="crop-description"
                 value={form.description}
                 onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Short description..."
                 required
-                className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))}
-                className="size-4"
-              />
-              Active (can be used for new batches)
-            </label>
+            <div className="rounded-lg border border-border/70 bg-muted/30 p-3">
+              <label htmlFor="crop-active" className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  id="crop-active"
+                  checked={form.isActive}
+                  onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-foreground">
+                    Active (can be used for new batches)
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Only active crops appear in the operator batch form.
+                  </span>
+                </span>
+              </label>
+            </div>
             <div className="flex gap-2">
               <Button type="submit" disabled={saving}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : editingId ? <Pencil className="size-4" /> : <Plus className="size-4" />}
