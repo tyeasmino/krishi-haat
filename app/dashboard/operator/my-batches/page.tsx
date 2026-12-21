@@ -2,18 +2,33 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Boxes, Loader2, PlusCircle } from "lucide-react"
+import { Boxes, Loader2, PlusCircle, Search } from "lucide-react"
 
+import { Pagination } from "@/components/shared/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { harvestDateLabel } from "@/lib/batches"
 import { formatBdt } from "@/lib/krishi"
-import type { Batch, BatchStatus } from "@/lib/types"
+import type { Batch, BatchStatus, Pagination as PaginationMeta } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type BatchesResponse = { success: boolean; data: Batch[] }
+type BatchesResponse = {
+  success: boolean
+  data: Batch[]
+  pagination?: PaginationMeta
+}
+
+const EMPTY_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasPrev: false,
+  hasNext: false,
+}
 
 const STATUS_LABEL: Record<BatchStatus, string> = {
   open: "Open",
@@ -33,14 +48,32 @@ export default function MyBatchesPage() {
   const [batches, setBatches] = React.useState<Batch[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [searchInput, setSearchInput] = React.useState("")
+  const [search, setSearch] = React.useState("")
+  const [page, setPage] = React.useState(1)
+  const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
 
   React.useEffect(() => {
     let cancelled = false
     setLoading(true)
 
-    apiFetch<BatchesResponse>("/api/v1/batches/my")
+    const params = new URLSearchParams({ page: String(page), limit: "12" })
+    if (search) params.set("search", search)
+
+    apiFetch<BatchesResponse>(`/api/v1/batches/my?${params.toString()}`)
       .then((res) => {
-        if (!cancelled) setBatches(res.data ?? [])
+        if (!cancelled) {
+          setBatches(res.data ?? [])
+          setPagination(res.pagination ?? EMPTY_PAGINATION)
+        }
       })
       .catch((err) => {
         if (!cancelled) setError(getApiErrorMessage(err, "Failed to load your batches."))
@@ -52,7 +85,7 @@ export default function MyBatchesPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [search, page])
 
   return (
     <div className="space-y-6">
@@ -75,6 +108,20 @@ export default function MyBatchesPage() {
           Add a batch
         </Link>
       </div>
+
+      <label className="relative block max-w-sm">
+        <span className="sr-only">Search your batches</span>
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search title, crop or district"
+          className="h-10 rounded-lg pl-9"
+        />
+      </label>
 
       {loading ? (
         <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card">
@@ -145,6 +192,12 @@ export default function MyBatchesPage() {
           ))}
         </div>
       )}
+      <Pagination
+        className="mt-6"
+        pagination={pagination}
+        disabled={loading}
+        onPageChange={setPage}
+      />
     </div>
   )
 }

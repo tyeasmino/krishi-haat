@@ -15,11 +15,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Pagination } from "@/components/shared/pagination"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
-import type { AppUser } from "@/lib/types"
+import type { AppUser, Pagination as PaginationMeta } from "@/lib/types"
 
-type UsersResponse = { success: boolean; data: AppUser[] }
+type UsersResponse = {
+  success: boolean
+  data: AppUser[]
+  pagination?: PaginationMeta
+}
 type UserResponse = { success: boolean; data: AppUser; message?: string }
+
+const EMPTY_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasPrev: false,
+  hasNext: false,
+}
 
 const ROLE_LABEL: Record<string, string> = {
   all: "All roles",
@@ -33,23 +47,25 @@ export function UsersManager() {
   const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [role, setRole] = React.useState("")
+  const [page, setPage] = React.useState(1)
+  const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
   const [actingId, setActingId] = React.useState<string | null>(null)
 
   const load = React.useCallback(async () => {
     setLoading(true)
     try {
-      const params = new URLSearchParams()
+      const params = new URLSearchParams({ page: String(page), limit: "12" })
       if (role) params.set("role", role)
       if (search.trim()) params.set("search", search.trim())
-      const qs = params.toString()
-      const res = await apiFetch<UsersResponse>(`/api/v1/users${qs ? `?${qs}` : ""}`)
+      const res = await apiFetch<UsersResponse>(`/api/v1/users?${params.toString()}`)
       setUsers(res.data ?? [])
+      setPagination(res.pagination ?? EMPTY_PAGINATION)
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Failed to load users."))
     } finally {
       setLoading(false)
     }
-  }, [role, search])
+  }, [role, search, page])
 
   React.useEffect(() => {
     void load()
@@ -87,14 +103,20 @@ export function UsersManager() {
             <Input
               id="user-search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
               placeholder="Search name or email..."
               className="h-10 pl-9"
             />
           </div>
           <Select
             value={role || "all"}
-            onValueChange={(value) => setRole(value && value !== "all" ? value : "")}
+            onValueChange={(value) => {
+              setRole(value && value !== "all" ? value : "")
+              setPage(1)
+            }}
           >
             <SelectTrigger className="h-10 w-full rounded-lg px-3 sm:w-40" aria-label="Filter by role">
               <SelectValue placeholder="All roles">
@@ -179,6 +201,12 @@ export function UsersManager() {
             </table>
           </div>
         )}
+        <Pagination
+          className="mt-5"
+          pagination={pagination}
+          disabled={loading}
+          onPageChange={setPage}
+        />
       </CardContent>
     </Card>
   )

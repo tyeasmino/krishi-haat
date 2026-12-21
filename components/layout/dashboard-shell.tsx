@@ -80,7 +80,7 @@ function DashboardNav({
   return (
     <nav aria-label="Dashboard" className="space-y-1">
       {items.map((item) => {
-        const active = pathname === item.href
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
         const Icon = item.icon
         return (
           <Link
@@ -91,8 +91,8 @@ function DashboardNav({
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
               active
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--shadow-color)]"
+                : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
             )}
           >
             <Icon className="size-4.5 shrink-0" aria-hidden="true" />
@@ -185,13 +185,19 @@ export function DashboardShell({
           </button>
         </div>
 
-        <div className="mb-5 rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3">
-          <p className="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-            Workspace
-          </p>
-          <p className="mt-1 font-semibold text-sidebar-foreground">
-            {ROLE_LABEL[user.role]} dashboard
-          </p>
+        <div className="relative mb-5 overflow-hidden rounded-xl border border-sidebar-border bg-gradient-to-br from-sidebar-accent to-sidebar p-3.5">
+          <div className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-primary/15 blur-2xl" />
+          <div className="relative">
+            <p className="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+              Workspace
+            </p>
+            <p className="mt-1 font-heading text-base font-semibold text-sidebar-foreground">
+              {ROLE_LABEL[user.role]} dashboard
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {items.length} tools available
+            </p>
+          </div>
         </div>
 
         <DashboardNav items={items} pathname={pathname} onNavigate={() => setSidebarOpen(false)} />
@@ -226,11 +232,11 @@ export function DashboardShell({
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-foreground">
-              KrishiHaat Dashboard
+            <p className="truncate text-[10px] font-semibold tracking-[0.14em] text-primary uppercase">
+              {ROLE_LABEL[user.role]} workspace
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {items.find((item) => item.href === pathname)?.label ?? "Overview"}
+            <p className="truncate text-sm font-semibold text-foreground">
+              {items.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.label ?? "Overview"}
             </p>
           </div>
 
@@ -258,7 +264,9 @@ export function DashboardShell({
           </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-[1600px]">{children}</div>
+        </main>
       </div>
     </div>
   )

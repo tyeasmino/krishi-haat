@@ -1,5 +1,4 @@
-import { DashboardPlaceholder } from "@/components/layout/dashboard-shell"
-import { OperatorOverviewStats } from "@/components/dashboard/operator/operator-overview-stats"
+import { OperatorOverview } from "@/components/dashboard/operator/operator-overview"
 import { OperatorPendingCard } from "@/components/dashboard/operator-pending-card"
 
 export const metadata = { title: "Operator dashboard" }
@@ -18,13 +17,7 @@ export default function OperatorDashboardPage() {
       </div>
 
       <OperatorPendingCard />
-      <OperatorOverviewStats />
-
-      <DashboardPlaceholder
-        title="Manage your harvests"
-        description="Create a batch once your account is verified by an admin, then track its fulfilment from My batches."
-        action={{ href: "/dashboard/operator/add-batch", label: "Add a batch" }}
-      />
+      <OperatorOverview />
     </div>
   )
 }

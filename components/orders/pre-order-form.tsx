@@ -18,6 +18,7 @@ import {
 import { useAuth } from "@/components/providers/auth-provider"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { DISTRICTS, formatBdt, type HarvestBatch } from "@/lib/krishi"
+import { paymentErrorMessage, redirectToPayment } from "@/lib/payments"
 import type { Order } from "@/lib/types"
 
 type OrderResponse = { success: boolean; data: Order; message?: string }
@@ -110,6 +111,7 @@ export function PreOrderForm({
     }
 
     setSubmitting(true)
+    let createdOrderId: string | null = null
     try {
       const res = await apiFetch<OrderResponse>("/api/v1/orders", {
         method: "POST",
@@ -122,11 +124,21 @@ export function PreOrderForm({
         },
       })
 
-      toast.success(res.message || "Pre-order saved.")
-      router.push(`/dashboard/user/orders?created=${res.data._id}`)
-      router.refresh()
+      createdOrderId = res.data._id
+      toast.success("Pre-order saved. Opening secure payment…")
+      await redirectToPayment(createdOrderId)
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Failed to save pre-order."))
+      // If payment init fails the order is still saved as unpaid. Send the buyer
+      // to My orders so they can resume it instead of losing the reservation.
+      toast.error(
+        createdOrderId
+          ? `Order saved, but payment could not start. ${paymentErrorMessage(error)}`
+          : getApiErrorMessage(error, "Failed to save pre-order."),
+      )
+      if (createdOrderId) {
+        router.push(`/dashboard/user/orders?created=${createdOrderId}&payment=init-failed`)
+        router.refresh()
+      }
     } finally {
       setSubmitting(false)
     }
@@ -204,7 +216,7 @@ export function PreOrderForm({
       </div>
 
       <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/50 p-3 text-sm">
-        <span className="text-muted-foreground">Payable after validation</span>
+        <span className="text-muted-foreground">Payable now</span>
         <span className="font-heading text-lg font-semibold text-foreground">
           {formatBdt(quantity * batch.pricePerKg + batch.deliveryCharge)}
         </span>
@@ -212,13 +224,13 @@ export function PreOrderForm({
 
       <Button type="submit" size="xl" className="mt-4 w-full rounded-lg" disabled={submitting}>
         {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-        {submitting ? "Saving pre-order…" : "Pre-order Now"}
+        {submitting ? "Opening secure checkout…" : "Pre-order & pay"}
       </Button>
 
       <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-        Your order is saved as pending and unpaid. Payment with SSLCommerz will be connected
-        in the next step; available kg changes only after payment is validated.
+        You will be redirected to SSLCommerz to pay securely. Your order is confirmed and
+        available kg changes only after the payment is validated.
       </p>
     </form>
   )

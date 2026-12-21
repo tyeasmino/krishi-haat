@@ -1,5 +1,14 @@
 export type Role = "user" | "operator" | "admin"
 
+export interface Pagination {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  hasPrev: boolean
+  hasNext: boolean
+}
+
 export interface Crop {
   _id: string
   name: string
@@ -88,11 +97,89 @@ export interface Order {
   updatedAt?: string
 }
 
+export type PaymentStatus = "VALID" | "FAILED" | "CANCELLED"
+
+export interface PaymentRecord {
+  _id: string
+  orderId: string
+  batchId: string
+  tranId: string
+  valId?: string | null
+  bankTranId?: string | null
+  amount: number
+  storeAmount?: number | null
+  currency: "BDT"
+  status: PaymentStatus
+  cardType: string
+  buyerEmail: string
+  operatorEmail: string
+  cropName: string
+  createdAt: string
+  validatedAt?: string | null
+}
+
+export interface PaymentSummary {
+  totalRevenue: number
+  validCount: number
+  failedCount: number
+}
+
+export interface CountBreakdown {
+  status?: string
+  category?: string
+  role?: string
+  count: number
+}
+
+export interface BreakdownSlice {
+  label: string
+  count: number
+  color: string
+}
+
+export interface MonthlyPoint {
+  month: string
+  revenue: number
+  orders: number
+}
+
+export interface TopBatch {
+  id: string
+  title: string
+  image: string
+  revenue: number
+  kgSold: number
+  orders: number
+}
+
+export interface PaymentInitResult {
+  mode: "demo" | "sslcommerz"
+  orderId: string
+  tranId: string
+  amount: number
+  gatewayUrl: string
+}
+
+/** Safe, public summary shown on the gateway result pages. */
+export interface PaymentReceipt {
+  _id: string
+  batchTitle: string
+  cropName: string
+  farmName: string
+  quantityKg: number
+  totalAmount: number
+  status: OrderStatus
+  paymentStatus: OrderPaymentStatus
+  tranId: string
+}
+
 export interface BuyerStats {
   totalOrders: number
   activeOrders: number
   totalKgPurchased: number
   totalSpent: number
+  statusBreakdown: CountBreakdown[]
+  monthlySpend: MonthlyPoint[]
 }
 
 export interface OperatorStats {
@@ -100,6 +187,9 @@ export interface OperatorStats {
   openBatches: number
   totalKgSold: number
   totalRevenue: number
+  batchesByStatus: CountBreakdown[]
+  monthlyRevenue: MonthlyPoint[]
+  topBatches: TopBatch[]
 }
 
 export interface AdminOrderStats {
@@ -109,6 +199,10 @@ export interface AdminOrderStats {
   totalBatches: number
   totalOrders: number
   totalRevenue: number
+  ordersByStatus: CountBreakdown[]
+  monthlyRevenue: MonthlyPoint[]
+  batchesByCategory: CountBreakdown[]
+  usersByRole: CountBreakdown[]
 }
 
 export interface BatchOrderSummary {

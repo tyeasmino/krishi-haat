@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Loader2, ReceiptText } from "lucide-react"
 
+import { Pagination } from "@/components/shared/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
@@ -13,28 +14,50 @@ import {
   orderStatusTone,
   paymentStatusTone,
 } from "@/lib/order-labels"
-import type { BatchOrderSummary, Order } from "@/lib/types"
+import type {
+  BatchOrderSummary,
+  Order,
+  Pagination as PaginationMeta,
+} from "@/lib/types"
 
-type OrdersResponse = { success: boolean; data: Order[] }
+type OrdersResponse = {
+  success: boolean
+  data: Order[]
+  pagination?: PaginationMeta
+}
 type SummaryResponse = { success: boolean; data: BatchOrderSummary }
+
+const EMPTY_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasPrev: false,
+  hasNext: false,
+}
 
 export function BatchOrders({ batchId }: { batchId: string }) {
   const [orders, setOrders] = React.useState<Order[]>([])
   const [summary, setSummary] = React.useState<BatchOrderSummary | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [page, setPage] = React.useState(1)
+  const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
 
   React.useEffect(() => {
     let cancelled = false
     setLoading(true)
 
     Promise.all([
-      apiFetch<OrdersResponse>(`/api/v1/batches/${batchId}/orders`),
+      apiFetch<OrdersResponse>(
+        `/api/v1/batches/${batchId}/orders?page=${page}&limit=12`,
+      ),
       apiFetch<SummaryResponse>(`/api/v1/batches/${batchId}/order-summary`),
     ])
       .then(([ordersRes, summaryRes]) => {
         if (cancelled) return
         setOrders(ordersRes.data ?? [])
+        setPagination(ordersRes.pagination ?? EMPTY_PAGINATION)
         setSummary(summaryRes.data)
       })
       .catch((err) => {
@@ -48,7 +71,7 @@ export function BatchOrders({ batchId }: { batchId: string }) {
     return () => {
       cancelled = true
     }
-  }, [batchId])
+  }, [batchId, page])
 
   if (loading) {
     return (
@@ -152,6 +175,7 @@ export function BatchOrders({ batchId }: { batchId: string }) {
             </table>
           </div>
         )}
+        <Pagination pagination={pagination} disabled={loading} onPageChange={setPage} />
       </CardContent>
     </Card>
   )

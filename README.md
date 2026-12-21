@@ -45,6 +45,8 @@ a user opening another role's route is redirected to their own dashboard.
 - Motion-powered entrance and scroll-reveal animations on hero, batch cards and testimonials.
 - Semantic design tokens for light and dark themes (warm paper + forest green + mango amber).
 - Reusable batch card, section headings, footer with X (new logo), social and contact info.
+- Secure checkout flow: pre-order is saved as unpaid, then the buyer is redirected to the SSLCommerz-hosted checkout (or the local demo gateway) and returned to order-aware success/fail/cancel pages. Unpaid orders can be resumed with **Pay now** from My orders.
+- Aggregation-powered dashboards: KPI cards, monthly revenue charts, order/batch status and category breakdowns for buyers, operators and admins, plus payment history and transaction tables.
 
 ## Environment
 
