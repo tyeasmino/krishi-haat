@@ -1,4 +1,5 @@
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
+import { announceSandboxCustomerName, copySandboxCardDetails } from "@/lib/sandbox-card"
 import type { PaymentInitResult } from "@/lib/types"
 
 type InitResponse = {
@@ -22,8 +23,12 @@ export async function startPayment(orderId: string): Promise<PaymentInitResult> 
   return res.data
 }
 
-export async function redirectToPayment(orderId: string) {
+export async function redirectToPayment(orderId: string, customerName?: string) {
   const session = await startPayment(orderId)
+  // Give the optional browser helper the card holder name, then keep the
+  // clipboard fallback for browsers where the helper is not installed.
+  announceSandboxCustomerName(customerName)
+  await copySandboxCardDetails()
   window.location.assign(session.gatewayUrl)
   return session
 }

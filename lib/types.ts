@@ -153,7 +153,7 @@ export interface TopBatch {
 }
 
 export interface PaymentInitResult {
-  mode: "demo" | "sslcommerz"
+  mode: "sslcommerz"
   orderId: string
   tranId: string
   amount: number

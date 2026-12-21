@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation"
 import { CircleAlert, CreditCard, Loader2, PackageSearch } from "lucide-react"
 import { toast } from "sonner"
 
+import { SandboxCardHelper } from "@/components/orders/sandbox-card-helper"
 import { Pagination } from "@/components/shared/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -121,7 +122,7 @@ function OrdersContent() {
     setPaying(order._id)
     try {
       toast.message("Opening secure checkout…")
-      await redirectToPayment(order._id)
+      await redirectToPayment(order._id, order.buyerName)
     } catch (err) {
       toast.error(paymentErrorMessage(err))
     } finally {
@@ -159,6 +160,8 @@ function OrdersContent() {
           </p>
         </div>
       )}
+
+      <SandboxCardHelper />
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((label) => {

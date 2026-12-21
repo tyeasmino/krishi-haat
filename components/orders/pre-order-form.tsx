@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Info, Loader2, LockKeyhole, ShoppingBasket } from "lucide-react"
 import { toast } from "sonner"
 
+import { SandboxCardHelper } from "@/components/orders/sandbox-card-helper"
 import { buttonVariants, Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -126,7 +127,7 @@ export function PreOrderForm({
 
       createdOrderId = res.data._id
       toast.success("Pre-order saved. Opening secure payment…")
-      await redirectToPayment(createdOrderId)
+      await redirectToPayment(createdOrderId, user?.name)
     } catch (error) {
       // If payment init fails the order is still saved as unpaid. Send the buyer
       // to My orders so they can resume it instead of losing the reservation.
@@ -221,6 +222,8 @@ export function PreOrderForm({
           {formatBdt(quantity * batch.pricePerKg + batch.deliveryCharge)}
         </span>
       </div>
+
+      <SandboxCardHelper className="mt-4" />
 
       <Button type="submit" size="xl" className="mt-4 w-full rounded-lg" disabled={submitting}>
         {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
