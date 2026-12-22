@@ -47,6 +47,7 @@ a user opening another role's route is redirected to their own dashboard.
 - Reusable batch card, section headings, footer with X (new logo), social and contact info.
 - Secure checkout flow: pre-order is saved as unpaid, then the buyer is redirected to the SSLCommerz-hosted checkout (or the local demo gateway) and returned to order-aware success/fail/cancel pages. Unpaid orders can be resumed with **Pay now** from My orders.
 - Aggregation-powered dashboards: KPI cards, monthly revenue charts, order/batch status and category breakdowns for buyers, operators and admins, plus payment history and transaction tables.
+- AI features powered by Gemini on the Express server (key never exposed to the browser): the public **Harvest Assistant** (`/ai`) answers questions about live batches, crops, pre-orders, payments and delivery with conversation history, and the operator **Add Batch** page can draft a batch description or suggest a fair price per kg from live batch data. Both show loading states and friendly error/retry messages.
 
 ## Environment
 

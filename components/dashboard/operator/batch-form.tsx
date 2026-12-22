@@ -11,6 +11,7 @@ import {
   MapPin,
   Package,
   Save,
+  Sparkles,
   Sprout,
   Tag,
 } from "lucide-react"
@@ -34,6 +35,8 @@ import { cn } from "@/lib/utils"
 
 type CropsResponse = { success: boolean; data: Crop[] }
 type BatchResponse = { success: boolean; data: Batch; message?: string }
+type DescriptionResponse = { success: boolean; data: { description: string } }
+type PriceResponse = { success: boolean; data: { suggestion: string } }
 
 type FormState = {
   cropId: string
@@ -178,6 +181,9 @@ export function BatchForm({
   const [saving, setSaving] = React.useState(false)
   const [form, setForm] = React.useState<FormState>(() => initialForm(initial, user?.district ?? ""))
   const [dateOpen, setDateOpen] = React.useState(false)
+  const [aiQuality, setAiQuality] = React.useState("")
+  const [aiBusy, setAiBusy] = React.useState<"description" | "price" | null>(null)
+  const [priceSuggestion, setPriceSuggestion] = React.useState("")
   const today = React.useMemo(() => startOfDay(new Date()), [])
 
   React.useEffect(() => {
@@ -213,6 +219,54 @@ export function BatchForm({
       image: selected?.image ?? prev.image,
       title: prev.title || (selected ? `${selected.name}, early harvest` : ""),
     }))
+  }
+
+  function aiCropName() {
+    const selected = crops.find((c) => c._id === form.cropId)
+    return selected?.name ?? form.title.trim().split(",")[0].trim()
+  }
+
+  async function runAi(kind: "description" | "price") {
+    const crop = aiCropName()
+    const district = form.district.trim()
+    if (!crop || !district) {
+      toast.error("Select a crop and enter a district before using the AI helper.")
+      return
+    }
+
+    setAiBusy(kind)
+    setPriceSuggestion("")
+    try {
+      const quality = aiQuality.trim() || "Fresh, carefully packed farm harvest"
+      if (kind === "description") {
+        const res = await apiFetch<DescriptionResponse>("/api/v1/ai/write-description", {
+          method: "POST",
+          json: { crop, district, quality },
+        })
+        update("description", res.data.description.trim())
+        toast.success("AI description added to your batch.")
+      } else {
+        const res = await apiFetch<PriceResponse>("/api/v1/ai/suggest-price", {
+          method: "POST",
+          json: { crop, district, quality },
+        })
+        setPriceSuggestion(res.data.suggestion.trim())
+        toast.success("AI price suggestion is ready.")
+      }
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "The AI helper is unavailable right now."))
+    } finally {
+      setAiBusy(null)
+    }
+  }
+
+  const suggestedPriceMatch = priceSuggestion.match(/\d+(?:\.\d+)?/)
+
+  function applySuggestedPrice() {
+    if (!suggestedPriceMatch) return
+    update("pricePerKg", suggestedPriceMatch[0])
+    setPriceSuggestion("")
+    toast.success("Suggested price applied.")
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -334,6 +388,69 @@ export function BatchForm({
               className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </Field>
+        </FormSection>
+
+        <FormSection
+          step="AI"
+          title="AI harvest helper"
+          description="Draft a description or get a fair-price idea from live KrishiHaat batches."
+          icon={Sparkles}
+        >
+          <div className="space-y-3 sm:col-span-2">
+            <Field label="Quality note / keywords (optional)" htmlFor="batch-ai-quality">
+              <Input
+                id="batch-ai-quality"
+                value={aiQuality}
+                onChange={(e) => setAiQuality(e.target.value)}
+                placeholder="Ripe, hand-picked, packed in 5 kg baskets…"
+                className="h-10"
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => runAi("description")}
+                disabled={aiBusy !== null}
+              >
+                {aiBusy === "description" ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles aria-hidden="true" />
+                )}
+                {aiBusy === "description" ? "Writing…" : "Write description with AI"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => runAi("price")}
+                disabled={aiBusy !== null}
+              >
+                {aiBusy === "price" ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <CircleDollarSign aria-hidden="true" />
+                )}
+                {aiBusy === "price" ? "Checking prices…" : "Suggest a fair price"}
+              </Button>
+            </div>
+            {priceSuggestion && (
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs leading-6 text-foreground">
+                <p className="font-semibold text-primary">AI price suggestion</p>
+                <p className="mt-1 whitespace-pre-wrap">{priceSuggestion}</p>
+                {suggestedPriceMatch && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="mt-3"
+                    onClick={applySuggestedPrice}
+                  >
+                    Use ৳{suggestedPriceMatch[0]}/kg
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </FormSection>
 
         <FormSection
