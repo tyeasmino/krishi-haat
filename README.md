@@ -58,7 +58,7 @@ NEXT_PUBLIC_API_URL=http://localhost:5000
 ```
 
 For the deployed Vercel frontend, set `NEXT_PUBLIC_API_URL` to your deployed server URL
-(e.g. `https://krishi-haat-server.vercel.app`). Next.js rewrites `/api/auth/*` and `/api/v1/*`
+(e.g. `https://krishi-haat-server-five.vercel.app`). Next.js rewrites `/api/auth/*` and `/api/v1/*`
 to that origin, so browser calls stay same-origin and BetterAuth session cookies work.
 The backend must list this frontend URL in `WEB_ORIGIN` / `TRUSTED_ORIGINS`.
 

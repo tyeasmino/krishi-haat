@@ -2,7 +2,7 @@ import type { NextConfig } from "next"
 
 const defaultApiBase =
   process.env.NODE_ENV === "production"
-    ? "https://krishi-haat-server.vercel.app"
+    ? "https://krishi-haat-server-five.vercel.app"
     : "http://localhost:5000"
 
 const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? defaultApiBase).replace(
