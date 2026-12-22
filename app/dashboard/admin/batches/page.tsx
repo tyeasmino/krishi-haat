@@ -7,6 +7,13 @@ import { Pagination } from "@/components/shared/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { harvestDateLabel } from "@/lib/batches"
 import { formatBdt } from "@/lib/krishi"
@@ -20,7 +27,7 @@ type BatchesResponse = {
 
 const EMPTY_PAGINATION: PaginationMeta = {
   page: 1,
-  limit: 12,
+  limit: 9,
   total: 0,
   totalPages: 1,
   hasPrev: false,
@@ -47,6 +54,7 @@ export default function AdminBatchesPage() {
   const [error, setError] = React.useState<string | null>(null)
   const [searchInput, setSearchInput] = React.useState("")
   const [search, setSearch] = React.useState("")
+  const [status, setStatus] = React.useState<BatchStatus | "All">("All")
   const [page, setPage] = React.useState(1)
   const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
 
@@ -62,8 +70,9 @@ export default function AdminBatchesPage() {
     let cancelled = false
     setLoading(true)
 
-    const params = new URLSearchParams({ all: "true", page: String(page), limit: "12" })
+    const params = new URLSearchParams({ all: "true", page: String(page), limit: "9" })
     if (search) params.set("search", search)
+    if (status !== "All") params.set("status", status)
 
     apiFetch<BatchesResponse>(`/api/v1/batches?${params.toString()}`)
       .then((res) => {
@@ -82,7 +91,7 @@ export default function AdminBatchesPage() {
     return () => {
       cancelled = true
     }
-  }, [search, page])
+  }, [search, status, page])
 
   return (
     <div className="space-y-6">
@@ -95,19 +104,40 @@ export default function AdminBatchesPage() {
           Monitor every batch across the platform, including its operator and
           fulfilment status.
         </p>
-        <label className="relative mt-4 block max-w-sm">
-          <span className="sr-only">Search batches</span>
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search title, crop or operator district"
-            className="h-10 rounded-lg pl-9"
-          />
-        </label>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="relative block w-full max-w-sm">
+            <span className="sr-only">Search batches</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search title, crop or operator district"
+              className="h-10 rounded-lg pl-9"
+            />
+          </label>
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              setStatus((value as BatchStatus | "All") ?? "All")
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-10 w-44 rounded-lg" aria-label="Filter by status">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectItem value="All">All statuses</SelectItem>
+              {(["open", "dispatched", "delivered", "cancelled"] as const).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {STATUS_LABEL[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {loading ? (

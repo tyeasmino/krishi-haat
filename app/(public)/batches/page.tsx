@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Loader2, Search, SlidersHorizontal, X } from "lucide-react"
 
 import { BatchCard } from "@/components/shared/batch-card"
@@ -17,12 +18,7 @@ import {
 } from "@/components/ui/select"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { toHarvestBatches } from "@/lib/batches"
-import {
-  CROP_CATEGORIES,
-  DISTRICTS,
-  type CropCategory,
-  type HarvestBatch,
-} from "@/lib/krishi"
+import { CROP_CATEGORIES, DISTRICTS, type HarvestBatch } from "@/lib/krishi"
 import type { Batch, Pagination as PaginationMeta } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -34,30 +30,65 @@ type BatchesResponse = {
 
 const EMPTY_PAGINATION: PaginationMeta = {
   page: 1,
-  limit: 12,
+  limit: 9,
   total: 0,
   totalPages: 1,
   hasPrev: false,
   hasNext: false,
 }
 
-export default function BatchesPage() {
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "harvest_soon", label: "Harvest soon" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+] as const
+
+function BatchesContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
+  const urlSearch = searchParams.get("search") ?? ""
+  const urlCategory = searchParams.get("category") ?? "All"
+  const urlDistrict = searchParams.get("district") ?? "All"
+  const urlSort = searchParams.get("sort") ?? "newest"
+  const urlPage = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1)
+
   const [batches, setBatches] = React.useState<HarvestBatch[]>([])
   const [loading, setLoading] = React.useState(true)
-  const [searchInput, setSearchInput] = React.useState("")
-  const [query, setQuery] = React.useState("")
-  const [category, setCategory] = React.useState<CropCategory | "All">("All")
-  const [district, setDistrict] = React.useState("All")
-  const [page, setPage] = React.useState(1)
+  const [searchInput, setSearchInput] = React.useState(urlSearch)
   const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
 
+  // Keep the search box in sync when browser Back/Forward changes the URL.
+  const [prevUrlSearch, setPrevUrlSearch] = React.useState(urlSearch)
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch)
+    setSearchInput(urlSearch)
+  }
+
+  // Debounce typing before updating the URL so filters stay shareable.
   React.useEffect(() => {
+    const trimmed = searchInput.trim()
+    if (trimmed === urlSearch) return
     const timer = window.setTimeout(() => {
-      setQuery(searchInput.trim())
-      setPage(1)
+      updateParams({ search: trimmed, page: "1" })
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [searchInput])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput, urlSearch])
+
+  function updateParams(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams.toString())
+    for (const [key, value] of Object.entries(changes)) {
+      if (!value || value === "All" || (key === "page" && value === "1") || (key === "sort" && value === "newest")) {
+        next.delete(key)
+      } else {
+        next.set(key, value)
+      }
+    }
+    const qs = next.toString()
+    router.push(qs ? `/batches?${qs}` : "/batches", { scroll: false })
+  }
 
   React.useEffect(() => {
     let cancelled = false
@@ -65,12 +96,13 @@ export default function BatchesPage() {
 
     const params = new URLSearchParams({
       status: "open",
-      page: String(page),
-      limit: "12",
+      page: String(urlPage),
+      limit: "9",
+      sort: urlSort,
     })
-    if (query) params.set("search", query)
-    if (category !== "All") params.set("category", category)
-    if (district !== "All") params.set("district", district)
+    if (urlSearch) params.set("search", urlSearch)
+    if (urlCategory !== "All") params.set("category", urlCategory)
+    if (urlDistrict !== "All") params.set("district", urlDistrict)
 
     apiFetch<BatchesResponse>(`/api/v1/batches?${params.toString()}`)
       .then((res) => {
@@ -93,16 +125,13 @@ export default function BatchesPage() {
     return () => {
       cancelled = true
     }
-  }, [query, category, district, page])
+  }, [urlSearch, urlCategory, urlDistrict, urlSort, urlPage])
 
-  const hasFilters = Boolean(query || category !== "All" || district !== "All")
+  const hasFilters = Boolean(urlSearch || urlCategory !== "All" || urlDistrict !== "All")
 
   function clearFilters() {
     setSearchInput("")
-    setQuery("")
-    setCategory("All")
-    setDistrict("All")
-    setPage(1)
+    updateParams({ search: null, category: null, district: null, sort: null, page: null })
   }
 
   return (
@@ -134,13 +163,10 @@ export default function BatchesPage() {
               />
             </label>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select
-                value={category}
-                onValueChange={(value) => {
-                  setCategory((value as CropCategory | "All") ?? "All")
-                  setPage(1)
-                }}
+                value={urlCategory}
+                onValueChange={(value) => updateParams({ category: value ?? "All", page: "1" })}
               >
                 <SelectTrigger
                   className="h-11 min-w-0 flex-1 rounded-lg px-3 sm:min-w-40"
@@ -166,11 +192,8 @@ export default function BatchesPage() {
               </Select>
 
               <Select
-                value={district}
-                onValueChange={(value) => {
-                  setDistrict(value ?? "All")
-                  setPage(1)
-                }}
+                value={urlDistrict}
+                onValueChange={(value) => updateParams({ district: value ?? "All", page: "1" })}
               >
                 <SelectTrigger
                   className="h-11 min-w-0 flex-1 rounded-lg px-3 sm:min-w-40"
@@ -192,6 +215,29 @@ export default function BatchesPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              <Select
+                value={urlSort}
+                onValueChange={(value) => updateParams({ sort: value ?? "newest", page: "1" })}
+              >
+                <SelectTrigger
+                  className="h-11 min-w-0 flex-1 rounded-lg px-3 sm:min-w-44"
+                  aria-label="Sort batches"
+                >
+                  <SelectValue placeholder="Newest first">
+                    {(value) =>
+                      SORT_OPTIONS.find((o) => o.value === value)?.label ?? "Newest first"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -206,7 +252,7 @@ export default function BatchesPage() {
             <button
               type="button"
               onClick={clearFilters}
-              disabled={!hasFilters}
+              disabled={!hasFilters && urlSort === "newest"}
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
                 "text-muted-foreground disabled:opacity-50",
@@ -234,7 +280,7 @@ export default function BatchesPage() {
               className="mt-8"
               pagination={pagination}
               disabled={loading}
-              onPageChange={setPage}
+              onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
             />
           </>
         ) : (
@@ -261,5 +307,19 @@ export default function BatchesPage() {
         )}
       </div>
     </div>
+  )
+}
+
+export default function BatchesPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-[60dvh] items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-primary" aria-label="Loading batches" />
+        </div>
+      }
+    >
+      <BatchesContent />
+    </React.Suspense>
   )
 }

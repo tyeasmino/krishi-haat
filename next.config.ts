@@ -1,6 +1,11 @@
 import type { NextConfig } from "next"
 
-const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(
+const defaultApiBase =
+  process.env.NODE_ENV === "production"
+    ? "https://krishi-haat-server.vercel.app"
+    : "http://localhost:5000"
+
+const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? defaultApiBase).replace(
   /\/$/,
   ""
 )

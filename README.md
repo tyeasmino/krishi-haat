@@ -57,17 +57,29 @@ Create `web/.env.local`:
 NEXT_PUBLIC_API_URL=http://localhost:5000
 ```
 
+For the deployed Vercel frontend, set `NEXT_PUBLIC_API_URL` to your deployed server URL
+(e.g. `https://krishi-haat-server.vercel.app`). Next.js rewrites `/api/auth/*` and `/api/v1/*`
+to that origin, so browser calls stay same-origin and BetterAuth session cookies work.
+The backend must list this frontend URL in `WEB_ORIGIN` / `TRUSTED_ORIGINS`.
+
 All frontend configuration keys are read from environment variables.
 
-## Admin credentials
+## Demo credentials
 
-Admin accounts are created on the server and are not hardcoded in the client.
-Use the credentials configured in your deployed server seed/documentation.
+Accounts are created on the server by `api` (`npm run seed`) and are not hardcoded in the client.
+The quick demo buttons on `/login` and `/register` use password `Abcd1234`:
+
+| Role | Email |
+| :--- | :---- |
+| Admin | `admin@gmail.com` |
+| Operator | `operator1@gmail.com` |
+| Buyer | `buyer1@gmail.com` |
 
 ## npm packages used
 
 `next`, `react`, `react-dom`, `next-themes`, `motion`, `lucide-react`,
 `@base-ui/react`, `class-variance-authority`, `cn`, `shadcn`,
+`sonner`, `date-fns`, `react-day-picker`,
 `tw-animate-css`, `tailwindcss`, `@tailwindcss/postcss`, `typescript`,
 `eslint`, `eslint-config-next`, `prettier`, `prettier-plugin-tailwindcss`.
 

@@ -73,6 +73,7 @@ function OrdersContent() {
   const [page, setPage] = React.useState(1)
   const [pagination, setPagination] = React.useState<PaginationMeta>(EMPTY_PAGINATION)
   const [cancelling, setCancelling] = React.useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = React.useState<Order | null>(null)
   const [paying, setPaying] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -103,7 +104,9 @@ function OrdersContent() {
 
   const visible = orders
 
-  async function cancelOrder(order: Order) {
+  async function confirmCancelOrder() {
+    if (!confirmCancel) return
+    const order = confirmCancel
     setCancelling(order._id)
     try {
       const res = await apiFetch<OrderResponse>(`/api/v1/orders/${order._id}/cancel`, {
@@ -111,6 +114,7 @@ function OrdersContent() {
       })
       setOrders((prev) => prev.map((item) => (item._id === order._id ? res.data : item)))
       toast.success(res.message || "Order cancelled.")
+      setConfirmCancel(null)
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Failed to cancel order."))
     } finally {
@@ -291,7 +295,7 @@ function OrdersContent() {
                           size="sm"
                           variant="outline"
                           disabled={cancelling === order._id || paying === order._id}
-                          onClick={() => cancelOrder(order)}
+                          onClick={() => setConfirmCancel(order)}
                         >
                           {cancelling === order._id ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -325,6 +329,41 @@ function OrdersContent() {
             onPageChange={setPage}
           />
         </>
+      )}
+
+      {confirmCancel && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-order-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+            <h2 id="cancel-order-title" className="font-heading text-xl font-semibold text-foreground">
+              Cancel this pre-order?
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              Your unpaid reservation for &ldquo;{confirmCancel.batchTitle}&rdquo; will be released and the kilos returned to the batch. This cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setConfirmCancel(null)}
+                disabled={cancelling === confirmCancel._id}
+              >
+                Keep order
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={confirmCancelOrder}
+                disabled={cancelling === confirmCancel._id}
+              >
+                {cancelling === confirmCancel._id ? <Loader2 className="size-4 animate-spin" /> : null}
+                Cancel order
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

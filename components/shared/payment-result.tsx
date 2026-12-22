@@ -61,6 +61,7 @@ export function PaymentResult({ result }: { result: Result }) {
   const orderId = searchParams.get("orderId")
   const tranId = searchParams.get("tranId")
   const error = searchParams.get("error")
+  const notice = searchParams.get("notice")
 
   const [order, setOrder] = React.useState<PaymentReceipt | null>(null)
   const [loading, setLoading] = React.useState(Boolean(tranId || orderId))
@@ -90,7 +91,16 @@ export function PaymentResult({ result }: { result: Result }) {
     }
   }, [tranId, orderId])
 
-  const { icon: Icon, title, description, tone } = CONTENT[result]
+  const refundPending = notice === "sold_out" || order?.paymentStatus === "refund_pending"
+  const { icon: Icon, title, description, tone } = refundPending
+    ? {
+        icon: AlertTriangle,
+        title: "Payment received — harvest sold out",
+        description:
+          "Another buyer reserved the last kilos just before your payment was validated. Your order is cancelled and the refund is pending; no kilos were deducted from the batch.",
+        tone: "text-warning bg-warning/10",
+      }
+    : CONTENT[result]
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center px-4 py-16 text-center sm:px-6 lg:py-20">

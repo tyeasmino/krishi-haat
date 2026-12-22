@@ -3,7 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { notFound, useParams } from "next/navigation"
 import {
   ArrowLeft,
   BadgeCheck,
@@ -21,7 +21,6 @@ import {
 import { PreOrderForm } from "@/components/orders/pre-order-form"
 import { BatchCard } from "@/components/shared/batch-card"
 import { SectionHeading } from "@/components/shared/section-heading"
-import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { apiFetch, getApiErrorMessage } from "@/lib/api"
 import { toHarvestBatch, toHarvestBatches } from "@/lib/batches"
@@ -80,22 +79,7 @@ export default function BatchDetailsPage() {
     )
   }
 
-  if (batch === null) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center px-4 py-24 text-center sm:px-6">
-        <span className="text-5xl" aria-hidden="true">🥭</span>
-        <h1 className="mt-6 font-heading text-3xl font-semibold text-foreground">
-          Batch not found
-        </h1>
-        <p className="mt-3 text-muted-foreground">
-          This harvest batch may have been removed or the link is incorrect.
-        </p>
-        <Link href="/batches" className={buttonVariants({ className: "mt-7 rounded-lg" })}>
-          Browse batches
-        </Link>
-      </div>
-    )
-  }
+  if (batch === null) notFound()
 
   const sold = soldPercent(batch)
   const soldOut = batch.availableKg <= 0

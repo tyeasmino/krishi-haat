@@ -47,6 +47,7 @@ export function CropsManager() {
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
   const [editingId, setEditingId] = React.useState<string | null>(null)
+  const [deletingCrop, setDeletingCrop] = React.useState<Crop | null>(null)
   const [form, setForm] = React.useState<CropForm>(emptyForm)
 
   const load = React.useCallback(async () => {
@@ -121,13 +122,15 @@ export function CropsManager() {
     }
   }
 
-  async function handleDelete(crop: Crop) {
-    if (!confirm(`Delete "${crop.name}"? This cannot be undone.`)) return
+  async function confirmDelete() {
+    if (!deletingCrop) return
+    const crop = deletingCrop
     try {
       await apiFetch(`/api/v1/crops/${crop._id}`, { method: "DELETE" })
       setCrops((prev) => prev.filter((c) => c._id !== crop._id))
       if (editingId === crop._id) resetForm()
       toast.success("Crop deleted.")
+      setDeletingCrop(null)
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Failed to delete crop."))
     }
@@ -299,7 +302,7 @@ export function CropsManager() {
                           <Button type="button" variant="outline" size="sm" onClick={() => startEdit(crop)}>
                             <Pencil className="size-4" /> Edit
                           </Button>
-                          <Button type="button" variant="destructive" size="sm" onClick={() => handleDelete(crop)}>
+                          <Button type="button" variant="destructive" size="sm" onClick={() => setDeletingCrop(crop)}>
                             <Trash2 className="size-4" />
                           </Button>
                         </div>
@@ -312,6 +315,32 @@ export function CropsManager() {
           )}
         </CardContent>
       </Card>
+
+      {deletingCrop && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-crop-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+            <h2 id="delete-crop-title" className="font-heading text-xl font-semibold text-foreground">
+              Delete &ldquo;{deletingCrop.name}&rdquo;?
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              Crops used by a harvest batch cannot be deleted; deactivate them instead. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setDeletingCrop(null)}>
+                Keep crop
+              </Button>
+              <Button variant="destructive" onClick={confirmDelete}>
+                Delete crop
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
